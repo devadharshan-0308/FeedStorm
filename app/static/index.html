@@ -1,0 +1,2408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeedStorm — Smart Building Energy Optimization & 3D Power Supply Twin</title>
+
+  <!-- Google Fonts: Syne (Display), Plus Jakarta Sans (UI), JetBrains Mono (Telemetry/CAD) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Syne"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            cream: '#efe5d8',
+            sand: '#e6d8c7',
+            charcoal: '#161618',
+            tangerine: '#f46b1a',
+            tangerineBright: '#ff7a22',
+            panel: '#ffffff',
+            hairline: '#dfd1c0',
+            solar: '#10b981',
+            anomaly: '#ff3b5c',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js r128, OrbitControls, and Chart.js 4.4 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #efe5d8;
+      color: #161618;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #viewport-panel {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #sidebar-panel {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    #sidebar-panel.closed {
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+    }
+
+    .glass-hud {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 12px 30px -10px rgba(72, 46, 24, 0.14);
+      color: #161618;
+    }
+
+    .hero-shadow {
+      text-shadow: 0 6px 24px rgba(245, 236, 226, 0.75);
+    }
+
+    @keyframes powerDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .cad-power-line {
+      stroke-dasharray: 5 5;
+      animation: powerDash 1.0s linear infinite;
+    }
+    .cad-power-line.anomaly-line {
+      stroke: #ff3b5c;
+      animation-duration: 0.5s;
+    }
+
+    @keyframes anomalyPulse {
+      0%, 100% { opacity: 0.95; transform: scale(1); }
+      50% { opacity: 0.3; transform: scale(1.5); }
+    }
+    .anomaly-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: anomalyPulse 1.4s ease-in-out infinite;
+    }
+
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #dfd1c0;
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f46b1a;
+      cursor: pointer;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(244, 107, 26, 0.5);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #efe5d8; }
+    ::-webkit-scrollbar-thumb { background: #cbb9a4; border-radius: 3px; }
+
+    #three-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: grab;
+    }
+    #three-canvas:active { cursor: grabbing; }
+
+    .toggle-track {
+      width: 34px;
+      height: 18px;
+      border-radius: 999px;
+      background: #d8cbb8;
+      position: relative;
+      transition: background 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-track.on { background: #10b981; }
+    .toggle-track.on.electric-on { background: #f46b1a; }
+    .toggle-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .toggle-track.on .toggle-thumb { transform: translateX(16px); }
+  </style>
+</head>
+<body class="bg-cream text-charcoal select-none">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 glass-hud px-4 py-2 rounded-full text-xs font-mono text-charcoal border-tangerine/40 shadow-2xl">
+    Optimization applied to 3D Twin
+  </div>
+
+  <!-- Main Split-Screen Container -->
+  <div class="relative flex flex-col lg:flex-row w-full h-screen overflow-hidden">
+
+    <!-- ==================== LEFT PANEL: 3D ARCHITECTURAL VIEWPORT (~64%) ==================== -->
+    <section id="viewport-panel" class="relative w-full lg:w-[64%] h-[52vh] lg:h-full overflow-hidden bg-[#e7d9c7]">
+      <canvas id="three-canvas"></canvas>
+
+      <!-- Subtle Warm Top & Bottom Vignettes for Crisp HUD Legibility -->
+      <div class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#f5ece2]/65 via-[#f5ece2]/15 to-transparent"></div>
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#efe5d8]/85 via-[#efe5d8]/30 to-transparent"></div>
+
+      <!-- TOP-LEFT HUD: 3D Cube Logo + Campus Selector Pills (B001-B005) -->
+      <header class="absolute top-4 left-4 sm:top-5 sm:left-6 z-20 flex items-start gap-3 pointer-events-auto">
+        <button id="logo-reset-btn" title="Reset 3D Camera" class="mt-0.5 group focus:outline-none shrink-0">
+          <svg width="30" height="34" viewBox="0 0 32 36" fill="none" class="transition-transform duration-300 group-hover:scale-105">
+            <polygon points="16,2 30,10 16,18 2,10" fill="#f46b1a" />
+            <polygon points="2,10 16,18 16,34 2,26" fill="#161618" />
+            <polygon points="30,10 16,18 16,34 30,26" fill="#52463a" />
+            <polyline points="16,2 30,10 30,26 16,34 2,26 2,10 16,2" stroke="#161618" stroke-width="1" fill="none"/>
+          </svg>
+        </button>
+
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-2">
+            <a href="/" class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-charcoal text-white hover:bg-tangerine transition">← Home</a>
+            <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.14em] uppercase text-charcoal font-bold">FEEDSTORM · SMART TWIN</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/80 text-charcoal font-semibold border border-white">₹8/kWh</span>
+          </div>
+          <div id="building-selector" class="flex items-center gap-1 flex-wrap"></div>
+        </div>
+      </header>
+
+      <!-- TOP-RIGHT HUD: Camera, Floor Isolation, Mood, Weather, Power Cables / X-Ray -->
+      <div class="absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
+        <!-- Row 1: Camera Presets + Reopen Sidebar -->
+        <div class="flex items-center gap-1.5 flex-wrap justify-end">
+          <div class="glass-hud rounded-full px-1.5 py-1 flex items-center gap-0.5">
+            <button data-cam="overview" class="cam-btn active px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-charcoal text-white transition-all">Overview</button>
+            <button data-cam="grid" class="cam-btn px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Power Grid</button>
+            <button data-cam="cutaway" class="cam-btn px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Cutaway</button>
+            <button data-cam="top" class="cam-btn px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Top-Down</button>
+          </div>
+          <button id="open-sidebar-btn" class="hidden glass-hud rounded-full px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-charcoal hover:bg-charcoal hover:text-white transition-all">
+            Open Panel
+          </button>
+        </div>
+
+        <!-- Row 2: Floor Isolation + Mood + Weather -->
+        <div class="flex items-center gap-1.5 flex-wrap justify-end">
+          <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
+            <button data-isolate="all" class="iso-btn active px-2 py-0.5 rounded-full text-[10px] font-mono bg-charcoal text-white transition-all">ALL</button>
+            <button data-isolate="1" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F1</button>
+            <button data-isolate="2" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F2</button>
+            <button data-isolate="3" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F3</button>
+          </div>
+          <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
+            <button data-mood="Day" class="mood-btn active px-2 py-0.5 rounded-full text-[10px] font-semibold bg-tangerine text-white transition-all">Day</button>
+            <button data-mood="Golden" class="mood-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Golden</button>
+            <button data-mood="Night" class="mood-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Night</button>
+          </div>
+          <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
+            <button data-weather="Clear" class="weather-btn active px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-600 text-white transition-all">Clear</button>
+            <button data-weather="Cloudy" class="weather-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Cloudy</button>
+            <button data-weather="Rainy" class="weather-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Rainy</button>
+          </div>
+        </div>
+
+        <!-- Row 3: Power Cables & X-Ray Walls Toggles -->
+        <div class="flex items-center gap-1.5">
+          <button id="cables-btn" class="glass-hud rounded-full px-2.5 py-0.5 text-[10px] font-mono font-semibold text-charcoal flex items-center gap-1.5 transition-all">
+            <span id="cables-dot" class="w-1.5 h-1.5 rounded-full bg-tangerine"></span>
+            Power Cables
+          </button>
+          <button id="xray-btn" class="glass-hud rounded-full px-2.5 py-0.5 text-[10px] font-mono font-semibold text-charcoal/75 hover:text-charcoal flex items-center gap-1.5 transition-all">
+            <span id="xray-dot" class="w-1.5 h-1.5 rounded-full bg-charcoal/25"></span>
+            X-Ray Walls
+          </button>
+        </div>
+      </div>
+
+      <!-- BOTTOM-LEFT: HERO ARCHITECTURAL TYPOGRAPHY & LIVE METRIC PILLS -->
+      <div class="pointer-events-none absolute bottom-4 left-4 sm:bottom-5 sm:left-6 z-20 hero-shadow max-w-[360px]">
+        <div id="hero-bldg-label" class="font-display uppercase text-sm sm:text-base font-bold tracking-[0.08em] text-charcoal/80 leading-none mb-1">
+          BLDG B004 · 2,400 M²
+        </div>
+        <div id="hero-kw" class="font-display font-extrabold text-5xl sm:text-[68px] leading-[0.88] tracking-tight text-charcoal mb-2.5">
+          78.4 <span class="text-2xl sm:text-4xl font-bold text-tangerine">kW</span>
+        </div>
+
+        <!-- Compact Glass Metric Pills -->
+        <div class="flex items-center gap-1.5 flex-wrap mb-2">
+          <span id="hero-cost" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-emerald-700">₹627 / hr</span>
+          <span id="hero-occ" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-charcoal">54 People</span>
+          <span id="hero-score" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-tangerine">SCORE 90.9/100</span>
+        </div>
+
+        <!-- Live Solar vs Grid Supply Bar -->
+        <div class="glass-hud rounded-xl px-3 py-2 w-[235px] sm:w-[265px]">
+          <div class="flex items-center justify-between text-[9.5px] font-mono font-semibold mb-1">
+            <span class="text-emerald-700">SOLAR <span id="solar-kw-val">24.2</span> kW</span>
+            <span class="text-tangerine">GRID <span id="grid-kw-val">54.2</span> kW</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-sand overflow-hidden flex">
+            <div id="solar-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 31%"></div>
+            <div id="grid-bar" class="h-full bg-tangerine transition-all duration-300" style="width: 69%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-RIGHT: 24-HOUR TIME SCRUBBER WITH ANOMALY MARKERS -->
+      <div class="absolute bottom-4 right-4 sm:bottom-5 sm:right-6 z-20 w-[240px] sm:w-[295px] glass-hud rounded-2xl p-3.5 pointer-events-auto shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <button id="play-pause-btn" class="w-6 h-6 rounded-full bg-charcoal text-white flex items-center justify-center hover:bg-tangerine transition-colors" title="Play / Pause 24h Cycle">
+              <svg id="play-icon" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+              <svg id="pause-icon" class="hidden" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>
+            </button>
+            <span id="clock-display" class="font-mono text-xs font-bold text-charcoal">14:00</span>
+            <span id="day-phase-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-tangerine/15 text-tangerine font-semibold">PEAK DAY</span>
+          </div>
+          <span id="anomaly-count-badge" class="font-mono text-[10px] font-semibold text-[#ff3b5c]">1 Alert</span>
+        </div>
+
+        <input id="time-scrubber" type="range" min="0" max="23" value="14" class="cyber-slider w-full mb-1.5" />
+
+        <!-- Clickable Hour Timeline with Anomaly Dots -->
+        <div class="flex items-center justify-between text-[9px] font-mono text-charcoal/55 px-0.5">
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="0">00h</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="6">06h</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="12">12h</button>
+          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="14" title="HVAC Spike Anomaly">14h•</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="18">18h</button>
+          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="22" title="Lights Left On Anomaly">22h•</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== RIGHT PANEL: WARM CREAM ARCHITECTURAL SIDEBAR (~36%) ==================== -->
+    <aside id="sidebar-panel" class="relative w-full lg:w-[36%] lg:min-w-[410px] h-[48vh] lg:h-full bg-[#f5ece2] border-t lg:border-t-0 lg:border-l border-hairline flex flex-col z-30">
+
+      <!-- Architectural Tab Bar -->
+      <div class="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-hairline bg-[#f8f1e8] shrink-0">
+        <div class="flex items-center gap-5">
+          <button data-tab="floorplan" class="tab-btn active font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal border-b-2 border-tangerine pb-1 transition-colors">Floor Plan</button>
+          <button data-tab="analytics" class="tab-btn font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Usage &amp; Health</button>
+          <button data-tab="simulator" class="tab-btn font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Bill Savings</button>
+        </div>
+        <button id="close-sidebar-btn" class="text-[11px] font-mono font-semibold text-charcoal/55 hover:text-charcoal flex items-center gap-1.5 transition-colors">
+          <span>CLOSE</span>
+          <span class="text-sm leading-none">&times;</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Tab Content -->
+      <div class="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+
+        <!-- ==================== TAB 1: FLOOR PLAN & ROOM TELEMETRY ==================== -->
+        <div id="tab-floorplan" class="tab-pane space-y-4">
+          <div class="flex items-end justify-between">
+            <div>
+              <div class="flex items-center gap-3">
+                <h2 id="cad-floor-title" class="font-display font-extrabold text-3xl leading-none tracking-tight text-charcoal">FLOOR 2</h2>
+                <div class="flex items-center gap-1">
+                  <button id="prev-floor-btn" class="w-7 h-7 rounded-lg bg-white/80 border border-hairline hover:border-tangerine flex items-center justify-center text-charcoal transition-colors" title="Previous Floor">←</button>
+                  <button id="next-floor-btn" class="w-7 h-7 rounded-lg bg-white/80 border border-hairline hover:border-tangerine flex items-center justify-center text-charcoal transition-colors" title="Next Floor">→</button>
+                </div>
+              </div>
+              <div id="cad-floor-occ" class="font-mono text-xs text-charcoal/65 mt-1">Occupancy: 24 / 38 persons</div>
+            </div>
+            <div class="text-right">
+              <div id="cad-floor-area" class="font-display font-extrabold text-2xl leading-none text-charcoal">800 M²</div>
+              <div id="cad-floor-kw" class="font-mono text-xs font-bold text-tangerine mt-1">26.4 kW</div>
+            </div>
+          </div>
+
+          <!-- Interactive 2D Architectural CAD Blueprint SVG -->
+          <div class="relative rounded-2xl border border-white bg-white/80 p-2.5 shadow-sm">
+            <div class="flex items-center justify-between px-1 pb-1.5 text-[9px] font-mono text-charcoal/50">
+              <span>CLICK ROOM TO INSPECT &amp; FLY 3D CAMERA</span>
+              <span class="flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-tangerine"></span>BUS
+                <span class="inline-block w-2 h-2 rounded-full bg-[#ff3b5c]"></span>ALERT
+              </span>
+            </div>
+            <div id="cad-svg-container" class="w-full aspect-[1.52/1]"></div>
+          </div>
+
+          <!-- Selected Room Detailed Appliance Inspector -->
+          <div class="rounded-2xl border border-white bg-white/85 p-4 space-y-3.5 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="room-floor-tag" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-charcoal text-white font-semibold">F2</span>
+                  <h3 id="room-name" class="font-display font-extrabold text-xl uppercase tracking-tight text-charcoal leading-none">AI &amp; ML ENGINEERING</h3>
+                </div>
+                <div class="font-mono text-[11px] text-charcoal/60 mt-1">
+                  <span id="room-area">220 m²</span> ·
+                  <span id="room-occ" class="text-charcoal font-semibold">8 / 12 persons</span> ·
+                  <span id="room-temp">23.5°C</span>
+                </div>
+              </div>
+              <div class="text-right">
+                <div id="room-kw" class="font-mono text-lg font-bold text-tangerine leading-none">8.4 kW</div>
+                <div id="room-cost" class="font-mono text-[11px] font-semibold text-emerald-700 mt-1">₹67 / hr</div>
+              </div>
+            </div>
+
+            <!-- AI Recommended Action Banner -->
+            <div id="room-action-banner" class="flex items-center justify-between px-3 py-2 rounded-xl border border-emerald-600/25 bg-emerald-50 text-xs">
+              <span class="font-mono text-[10px] uppercase tracking-wider text-charcoal/55 font-semibold">AI ACTION</span>
+              <span id="room-action-text" class="font-semibold text-emerald-800">Normal Operation</span>
+            </div>
+
+            <!-- 4 Interactive Appliance Cards -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-xl border border-hairline bg-[#f9f4ee] p-2.5 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-charcoal flex items-center gap-1.5"><span class="text-tangerine">❄</span> Split AC</span>
+                  <button id="toggle-ac" class="toggle-track on electric-on" aria-label="Toggle AC"><div class="toggle-thumb"></div></button>
+                </div>
+                <div class="flex items-baseline justify-between font-mono text-[11px]">
+                  <span id="stat-ac-count" class="text-charcoal/60">2/2 ON · 24°C</span>
+                  <span id="stat-ac-kw" class="text-tangerine font-bold">4.2 kW</span>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-hairline bg-[#f9f4ee] p-2.5 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-charcoal flex items-center gap-1.5"><span class="text-emerald-600">✦</span> Ceiling Fans</span>
+                  <button id="toggle-fans" class="toggle-track on" aria-label="Toggle Fans"><div class="toggle-thumb"></div></button>
+                </div>
+                <div class="flex items-baseline justify-between font-mono text-[11px]">
+                  <span id="stat-fans-count" class="text-charcoal/60">4/4 ON</span>
+                  <span id="stat-fans-kw" class="text-emerald-700 font-bold">0.30 kW</span>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-hairline bg-[#f9f4ee] p-2.5 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-charcoal flex items-center gap-1.5"><span class="text-amber-600">☀</span> LED Lights</span>
+                  <button id="toggle-lights" class="toggle-track on" aria-label="Toggle Lights"><div class="toggle-thumb"></div></button>
+                </div>
+                <div class="flex items-baseline justify-between font-mono text-[11px]">
+                  <span id="stat-lights-count" class="text-charcoal/60">10/10 ON</span>
+                  <span id="stat-lights-kw" class="text-amber-700 font-bold">0.55 kW</span>
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-hairline bg-[#f9f4ee] p-2.5 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-semibold text-charcoal flex items-center gap-1.5"><span class="text-charcoal">⚡</span> Plugs / PCs</span>
+                  <button id="toggle-plugs" class="toggle-track on electric-on" aria-label="Toggle Plugs"><div class="toggle-thumb"></div></button>
+                </div>
+                <div class="flex items-baseline justify-between font-mono text-[11px]">
+                  <span id="stat-plugs-count" class="text-charcoal/60">8 Active</span>
+                  <span id="stat-plugs-kw" class="text-charcoal font-bold">3.3 kW</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom 3-Metric Architectural Spec Strip -->
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-hairline">
+              <div>
+                <div class="text-[9px] font-mono text-charcoal/50 uppercase">HVAC Load</div>
+                <div id="bar-hvac" class="font-display font-bold text-xl text-charcoal leading-tight">4.2 kW</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-mono text-charcoal/50 uppercase">Lights &amp; Fans</div>
+                <div id="bar-fl" class="font-display font-bold text-xl text-charcoal leading-tight">0.85 kW</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-mono text-charcoal/50 uppercase">Intel Score</div>
+                <div id="bar-score" class="font-display font-bold text-xl text-emerald-700 leading-tight">94/100</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: ML ANALYTICS (PS 21 REPORT) ==================== -->
+        <div id="tab-analytics" class="tab-pane hidden space-y-4">
+          <div class="rounded-2xl border border-white bg-white/85 p-3.5 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <div class="font-display uppercase text-sm font-bold tracking-tight text-charcoal leading-none">24H ACTUAL VS SMART FORECAST</div>
+                <div id="forecast-subtitle" class="font-mono text-[10px] text-charcoal/55 mt-0.5">Comparing real power used vs. expected &amp; saved</div>
+              </div>
+              <span id="chart-bldg-tag" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-tangerine/15 text-tangerine font-bold">B004</span>
+            </div>
+            <div class="h-[155px] w-full">
+              <canvas id="forecast-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Load Split Donut + Summary -->
+          <div class="rounded-2xl border border-white bg-white/85 p-3.5 flex items-center gap-4 shadow-sm">
+            <div class="w-[105px] h-[105px] shrink-0">
+              <canvas id="split-donut"></canvas>
+            </div>
+            <div class="flex-1 space-y-1.5 font-mono text-[10px]">
+              <div class="font-display uppercase text-sm font-bold text-charcoal tracking-tight">CAMPUS LOAD SPLIT</div>
+              <div id="campus-split-summary" class="text-charcoal/60">Loading SQLite totals...</div>
+              <div class="flex justify-between"><span class="text-tangerine font-semibold">■ HVAC</span><span id="split-hvac-pct" class="font-bold">--%</span></div>
+              <div class="flex justify-between"><span class="text-charcoal font-semibold">■ Plugs</span><span id="split-plug-pct" class="font-bold">--%</span></div>
+              <div class="flex justify-between"><span class="text-emerald-600 font-semibold">■ Lights &amp; Fans</span><span id="split-light-pct" class="font-bold">--%</span></div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-white bg-white/85 p-3.5 shadow-sm">
+            <div class="font-display uppercase text-sm font-bold tracking-tight text-charcoal mb-2">FORECAST ACCURACY SUMMARY</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left font-mono text-[10px]">
+                <thead>
+                  <tr class="text-charcoal/50 border-b border-hairline">
+                    <th class="pb-1.5">CHECK</th>
+                    <th class="pb-1.5 text-right">AVG ERROR</th>
+                    <th class="pb-1.5 text-right">ACCURACY</th>
+                  </tr>
+                </thead>
+                <tbody id="benchmark-tbody" class="divide-y divide-hairline text-charcoal/85">
+                  <tr><td colspan="3" class="py-2 text-charcoal/50">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 4-Pillar Building Health Score Breakdown -->
+          <div class="rounded-2xl border border-white bg-white/85 p-3.5 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-display uppercase text-sm font-bold tracking-tight text-charcoal">BUILDING HEALTH SCORE</span>
+              <span id="intel-total" class="font-mono text-sm font-bold text-tangerine">-- / 100</span>
+            </div>
+            <div id="intel-pillars" class="space-y-1.5 font-mono text-[10px]"></div>
+          </div>
+
+          <!-- Real-World BDG2 Validation Curve -->
+          <div class="rounded-2xl border border-white bg-white/85 p-3.5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="font-display uppercase text-sm font-bold tracking-tight text-charcoal leading-none">BDG2 REAL OFFICE VALIDATION</div>
+                <div id="bdg2-subtitle" class="font-mono text-[10px] text-charcoal/55 mt-0.5">Last 168 test hours · Real meters</div>
+              </div>
+              <select id="bdg2-select" class="bg-[#f8f3ec] border border-hairline rounded-lg px-2 py-1 font-mono text-[10px] text-charcoal outline-none"></select>
+            </div>
+            <div class="h-[135px] w-full">
+              <canvas id="bdg2-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 3: WHAT-IF SIMULATOR ==================== -->
+        <div id="tab-simulator" class="tab-pane hidden space-y-4">
+          <div class="rounded-2xl border border-white bg-white/85 p-4 space-y-4 shadow-sm">
+            <div>
+              <h3 class="font-display uppercase text-xl font-extrabold tracking-tight text-charcoal leading-none">BILL SAVINGS CALCULATOR</h3>
+              <p class="text-xs text-charcoal/60 mt-1">Test how much electricity &amp; ₹ you save across all 5 buildings.</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span class="text-charcoal">Raise AC Temperature By</span>
+                <span id="sim-setpoint-val" class="font-mono text-tangerine font-bold">+1.5°C</span>
+              </div>
+              <input id="sim-setpoint" type="range" min="0" max="4" step="0.5" value="1.5" class="cyber-slider w-full" />
+              <div class="text-[10px] font-mono text-charcoal/50">Saves ~5% cooling power for every +1°C warmer</div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span class="text-charcoal">Power From Rooftop Solar</span>
+                <span id="sim-solar-val" class="font-mono text-emerald-700 font-bold">20%</span>
+              </div>
+              <input id="sim-solar" type="range" min="0" max="50" step="5" value="20" class="cyber-slider w-full" />
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-semibold text-charcoal">Turn Down Empty-Room AC</div>
+                  <div class="text-[10px] font-mono text-charcoal/50">Cuts cooling when nobody is inside</div>
+                </div>
+                <button id="sim-hvac-standby" class="toggle-track on electric-on"><div class="toggle-thumb"></div></button>
+              </div>
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-semibold text-charcoal">Dim Lights in Empty Rooms</div>
+                  <div class="text-[10px] font-mono text-charcoal/50">Switches down unused lights</div>
+                </div>
+                <button id="sim-lights-off" class="toggle-track on"><div class="toggle-thumb"></div></button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-hairline">
+              <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-charcoal/55 uppercase">ENERGY SAVED</div>
+                <div id="sim-kwh-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-charcoal mt-0.5 truncate">-- MWh</div>
+                <div id="sim-pct-saved" class="font-mono text-[10px] text-tangerine font-semibold">--%</div>
+              </div>
+              <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-charcoal/55 uppercase">COST SAVED</div>
+                <div id="sim-inr-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-emerald-700 mt-0.5 truncate">₹--</div>
+                <div class="font-mono text-[10px] text-charcoal/55">@ ₹8/kWh</div>
+              </div>
+              <div class="rounded-xl bg-charcoal text-white p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-white/60 uppercase">CO₂ AVOIDED</div>
+                <div id="sim-co2-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-tangerineBright mt-0.5 truncate">-- t</div>
+                <div class="font-mono text-[10px] text-white/65">0.716 kg/kWh</div>
+              </div>
+            </div>
+
+            <button id="apply-sim-btn" class="w-full py-2.5 rounded-full bg-tangerine hover:bg-tangerineBright text-white font-semibold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-tangerine/25">
+              Save &amp; Apply to 3D Twin
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. PS 21 CAMPUS & 12-ROOM DATA MODEL
+    // =========================================================================
+    const BUILDINGS = {
+      B001: { id: 'B001', area: 1200, meanKw: 43.98, score: 89.4, scaleX: 0.90, scaleZ: 0.90 },
+      B002: { id: 'B002', area: 1800, meanKw: 60.48, score: 90.7, scaleX: 0.96, scaleZ: 0.96 },
+      B003: { id: 'B003', area: 950,  meanKw: 36.05, score: 88.6, scaleX: 0.85, scaleZ: 0.86 },
+      B004: { id: 'B004', area: 2400, meanKw: 78.08, score: 90.8, scaleX: 1.00, scaleZ: 1.00 },
+      B005: { id: 'B005', area: 1500, meanKw: 52.29, score: 89.5, scaleX: 0.93, scaleZ: 0.92 },
+    };
+
+    const ROOM_TEMPLATES = [
+      // Floor 1: Ground — Lobby, Data & Operations
+      { id: 'F1-R1', floor: 1, quad: 'TL', name: 'Main Atrium Lobby',     area: 210, maxOcc: 10, acTotal: 2, fanTotal: 4, lightTotal: 12, plugBase: 1.5, type: 'lobby',   x: -3.4, z: -2.35 },
+      { id: 'F1-R2', floor: 1, quad: 'TR', name: 'Data & Server Core',    area: 190, maxOcc: 4,  acTotal: 3, fanTotal: 2, lightTotal: 6,  plugBase: 8.6, type: 'server',  x:  3.4, z: -2.35 },
+      { id: 'F1-R3', floor: 1, quad: 'BL', name: 'Cafeteria & Lounge',    area: 200, maxOcc: 12, acTotal: 2, fanTotal: 4, lightTotal: 10, plugBase: 2.6, type: 'cafe',    x: -3.4, z:  2.35 },
+      { id: 'F1-R4', floor: 1, quad: 'BR', name: 'BMS Control & Switch',  area: 200, maxOcc: 6,  acTotal: 2, fanTotal: 2, lightTotal: 8,  plugBase: 4.4, type: 'bms',     x:  3.4, z:  2.35 },
+      // Floor 2: Engineering & Collaboration
+      { id: 'F2-R1', floor: 2, quad: 'TL', name: 'AI & ML Engineering',   area: 220, maxOcc: 12, acTotal: 2, fanTotal: 4, lightTotal: 12, plugBase: 4.8, type: 'ai_bay',  x: -3.4, z: -2.35 },
+      { id: 'F2-R2', floor: 2, quad: 'TR', name: 'Executive Boardroom',   area: 200, maxOcc: 10, acTotal: 2, fanTotal: 4, lightTotal: 10, plugBase: 1.9, type: 'board',   x:  3.4, z: -2.35 },
+      { id: 'F2-R3', floor: 2, quad: 'BL', name: 'Open Co-Work Studio',   area: 220, maxOcc: 12, acTotal: 2, fanTotal: 4, lightTotal: 12, plugBase: 3.4, type: 'cowork',  x: -3.4, z:  2.35 },
+      { id: 'F2-R4', floor: 2, quad: 'BR', name: 'Huddle & Demo Pod',     area: 160, maxOcc: 6,  acTotal: 1, fanTotal: 2, lightTotal: 6,  plugBase: 1.2, type: 'huddle',  x:  3.4, z:  2.35 },
+      // Floor 3: Executive & R&D Suite
+      { id: 'F3-R1', floor: 3, quad: 'TL', name: 'Director Exec Suite',   area: 220, maxOcc: 6,  acTotal: 2, fanTotal: 4, lightTotal: 10, plugBase: 2.2, type: 'exec',    x: -3.4, z: -2.35 },
+      { id: 'F3-R2', floor: 3, quad: 'TR', name: 'IoT Hardware Lab',      area: 200, maxOcc: 8,  acTotal: 2, fanTotal: 4, lightTotal: 10, plugBase: 3.9, type: 'iot',     x:  3.4, z: -2.35 },
+      { id: 'F3-R3', floor: 3, quad: 'BL', name: 'Research Library',      area: 200, maxOcc: 8,  acTotal: 1, fanTotal: 4, lightTotal: 10, plugBase: 1.4, type: 'library', x: -3.4, z:  2.35 },
+      { id: 'F3-R4', floor: 3, quad: 'BR', name: 'Sky Lounge & Terrace',  area: 180, maxOcc: 8,  acTotal: 1, fanTotal: 4, lightTotal: 8,  plugBase: 1.1, type: 'terrace', x:  3.4, z:  2.35 },
+    ];
+
+    const state = {
+      buildingId: 'B004',
+      hour: 14,
+      mood: 'Day',
+      weather: 'Clear',
+      cutaway: true,
+      showCables: true,
+      xrayWalls: false,
+      isolateFloor: 'all',
+      activeFloor: 2,
+      selectedRoomId: 'F2-R1',
+      playing: false,
+      simSetpointDelta: 1.5,
+      simSolarOffset: 20,
+      simHvacStandby: true,
+      simLightsOff: true,
+      rooms: {},
+      liveOverview: null,
+      liveSeries: {},
+    };
+
+    ROOM_TEMPLATES.forEach((tpl) => {
+      state.rooms[tpl.id] = {
+        ...tpl,
+        occ: 0,
+        acOn: true,
+        fansOn: true,
+        lightsOn: true,
+        plugsOn: true,
+        manualOverride: false,
+        setpoint: 23.5,
+        anomaly: null,
+        recAction: 'Normal Operation',
+        kw: { hvac: 0, fans: 0, lights: 0, plugs: 0, total: 0 },
+      };
+    });
+
+    function getCurrentHourRecord() {
+      const series = state.liveSeries[state.buildingId];
+      if (!series || !series.length) return null;
+      return series[state.hour % series.length];
+    }
+
+    function updateSimulationState() {
+      const h = state.hour;
+      const bldg = BUILDINGS[state.buildingId];
+      const rec = getCurrentHourRecord();
+
+      if (rec) {
+        // Drive 12 rooms directly from SQLite hourly_readings + 4-helper ml_predictions
+        const bldgOcc = Math.max(0, rec.occupancy);
+        const totalMaxOcc = ROOM_TEMPLATES.reduce((s, r) => s + r.maxOcc, 0);
+        const targetHvac = rec.hvac_kwh;
+        const targetLight = rec.lighting_kwh;
+        const targetPlug = rec.plug_kwh;
+
+        // Assign room anomaly target matching SQLite anomaly_type
+        let anomRoomId = null;
+        if (rec.anomaly === 1) {
+          const at = (rec.anomaly_type || '').toLowerCase();
+          if (at.includes('hvac')) anomRoomId = 'F1-R2';
+          else if (at.includes('light')) anomRoomId = 'F2-R3';
+          else anomRoomId = 'F3-R4';
+        }
+
+        const basePlugSum = ROOM_TEMPLATES.reduce((s, t) => s + t.plugBase, 0);
+        const totalAcUnits = ROOM_TEMPLATES.reduce((s, t) => s + t.acTotal, 0);
+        const totalLightUnits = ROOM_TEMPLATES.reduce((s, t) => s + t.lightTotal, 0);
+
+        ROOM_TEMPLATES.forEach((tpl) => {
+          const r = state.rooms[tpl.id];
+          r.occ = Math.min(tpl.maxOcc, Math.round((tpl.maxOcc / totalMaxOcc) * bldgOcc));
+          if ((tpl.type === 'server' || tpl.type === 'bms') && r.occ === 0) r.occ = 1;
+
+          if (!r.manualOverride) {
+            if (tpl.type === 'server' || tpl.type === 'bms') {
+              r.acOn = true; r.fansOn = true; r.lightsOn = r.occ > 0; r.plugsOn = true;
+            } else {
+              r.acOn = targetHvac > 0.5 && (r.occ > 0 || tpl.id === anomRoomId);
+              r.fansOn = r.occ > 0;
+              r.lightsOn = targetLight > 0.5 && (r.occ > 0 || tpl.id === anomRoomId);
+              r.plugsOn = targetPlug > 0.5;
+            }
+            r.anomaly = tpl.id === anomRoomId ? rec.anomaly_type : null;
+            r.recAction = tpl.id === anomRoomId ? rec.recommended_action : 'Normal Operation';
+          }
+
+          const acShare = r.acOn ? (tpl.acTotal / totalAcUnits) * targetHvac : 0;
+          const fanShare = r.fansOn ? (tpl.fanTotal * 0.075) : 0;
+          const lightShare = r.lightsOn ? (tpl.lightTotal / totalLightUnits) * targetLight : 0;
+          const plugShare = r.plugsOn ? (tpl.plugBase / basePlugSum) * targetPlug : 0.1;
+
+          r.kw = {
+            hvac: +acShare.toFixed(2),
+            fans: +fanShare.toFixed(2),
+            lights: +lightShare.toFixed(2),
+            plugs: +plugShare.toFixed(2),
+            total: +(acShare + fanShare + lightShare + plugShare).toFixed(2),
+          };
+        });
+        return;
+      }
+
+      // Fallback before initial API response resolves
+      const scaleFactor = bldg.area / 2400;
+      let occCurve = (h >= 8 && h <= 19) ? Math.max(0.12, Math.min(1, Math.sin(((h - 7.5) / 12.5) * Math.PI))) : 0;
+      ROOM_TEMPLATES.forEach((tpl, idx) => {
+        const r = state.rooms[tpl.id];
+        r.occ = occCurve > 0 ? Math.min(tpl.maxOcc, Math.round(tpl.maxOcc * occCurve * (0.8 + (idx % 3) * 0.08))) : 0;
+        r.acOn = r.occ > 0 || tpl.type === 'server';
+        r.fansOn = r.occ > 0;
+        r.lightsOn = r.occ > 0;
+        r.plugsOn = r.occ > 0 || tpl.type === 'server';
+        r.anomaly = null;
+        r.recAction = 'Normal Operation';
+        const acKw = r.acOn ? r.acTotal * 2.1 * scaleFactor : 0;
+        const fanKw = r.fansOn ? r.fanTotal * 0.075 : 0;
+        const lightKw = r.lightsOn ? r.lightTotal * 0.055 : 0;
+        const plugKw = r.plugsOn ? r.plugBase * scaleFactor : 0.12;
+        r.kw = { hvac: +acKw.toFixed(2), fans: +fanKw.toFixed(2), lights: +lightKw.toFixed(2), plugs: +plugKw.toFixed(2), total: +(acKw + fanKw + lightKw + plugKw).toFixed(2) };
+      });
+    }
+
+    function getCampusTotals() {
+      let totalKw = 0, totalOcc = 0, anomalyCount = 0;
+      Object.values(state.rooms).forEach((r) => {
+        totalKw += r.kw.total;
+        totalOcc += r.occ;
+        if (r.anomaly) anomalyCount++;
+      });
+      const weatherMult = state.weather === 'Clear' ? 1.0 : state.weather === 'Cloudy' ? 0.55 : 0.25;
+      let solarKw = 0;
+      if (state.hour >= 6 && state.hour <= 18) {
+        const sunAngle = Math.sin(((state.hour - 6) / 12) * Math.PI);
+        solarKw = Math.min(totalKw * 0.78, sunAngle * weatherMult * 46 * (1 + state.simSolarOffset / 100));
+      }
+      const gridKw = Math.max(0, totalKw - solarKw);
+      return {
+        totalKw: +totalKw.toFixed(1),
+        solarKw: +solarKw.toFixed(1),
+        gridKw: +gridKw.toFixed(1),
+        totalOcc,
+        anomalyCount,
+      };
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL PBR CANVAS TEXTURES
+    // =========================================================================
+    function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const TEX = {
+      // Architectural White Concrete / Stucco with subtle panel seams
+      concrete: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 3500; i++) {
+          const v = 215 + Math.floor(Math.random() * 26);
+          ctx.fillStyle = `rgb(${v},${v},${v - 2})`;
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(140,148,160,0.28)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, w - 2, h - 2);
+        ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      }, 3, 2),
+
+      // Warm Herringbone Oak Plank Flooring
+      oak: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#a87d51';
+        ctx.fillRect(0, 0, w, h);
+        const step = 32;
+        for (let y = 0; y < h; y += step) {
+          for (let x = 0; x < w; x += step) {
+            const shade = 148 + Math.floor(Math.random() * 34);
+            ctx.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.72)}, ${Math.floor(shade * 0.45)})`;
+            ctx.fillRect(x, y, step - 1, step - 1);
+            ctx.strokeStyle = 'rgba(65,38,18,0.25)';
+            ctx.beginPath();
+            if (((x + y) / step) % 2 === 0) {
+              ctx.moveTo(x, y); ctx.lineTo(x + step, y + step);
+            } else {
+              ctx.moveTo(x + step, y); ctx.lineTo(x, y + step);
+            }
+            ctx.stroke();
+          }
+        }
+      }, 4, 3),
+
+      // Honed Travertine Marble Tiles
+      travertine: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#ded7c8';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 180; i++) {
+          ctx.fillStyle = `rgba(182,170,152,${0.08 + Math.random() * 0.14})`;
+          ctx.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3);
+        }
+        ctx.strokeStyle = 'rgba(130,120,105,0.35)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 256; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+        }
+      }, 4, 3),
+
+      // Blue Silicon Photovoltaic Solar Cell Grid
+      solar: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#072247';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(120,210,255,0.45)';
+        ctx.lineWidth = 2;
+        for (let x = 0; x <= w; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y <= h; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(220,245,255,0.75)';
+        ctx.lineWidth = 1;
+        for (let x = 16; x < w; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+      }, 2, 2),
+
+      // Server Rack Front Panel with LEDs
+      serverRack: makeCanvasTex(128, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#111622';
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 10; y < h - 10; y += 16) {
+          ctx.fillStyle = '#1b2333';
+          ctx.fillRect(8, y, w - 16, 11);
+          ctx.fillStyle = y % 32 === 0 ? '#10b981' : '#00e5ff';
+          ctx.fillRect(14, y + 3, 6, 4);
+          ctx.fillStyle = y % 48 === 0 ? '#f59e0b' : '#10b981';
+          ctx.fillRect(24, y + 3, 4, 4);
+        }
+      }, 1, 1),
+
+      // Plaza Stone Pavers
+      pavers: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#1e2633';
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 32) {
+          for (let x = 0; x < w; x += 64) {
+            const v = 28 + Math.floor(Math.random() * 14);
+            ctx.fillStyle = `rgb(${v},${v + 6},${v + 15})`;
+            const ox = (y / 32) % 2 === 0 ? 0 : 32;
+            ctx.fillRect((x + ox) % w, y, 62, 30);
+          }
+        }
+      }, 8, 6),
+
+      // Landscaped Grass
+      grass: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#1a3826';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 4000; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? '#224a32' : '#152e1f';
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 4);
+        }
+      }, 6, 6),
+
+      // Additive Glow Sprite for Power Particles
+      glow: makeCanvasTex(64, 64, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.35, 'rgba(255,255,255,0.65)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }, 1, 1),
+    };
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER & LIGHTING
+    // =========================================================================
+    const canvas = document.getElementById('three-canvas');
+    const viewportPanel = document.getElementById('viewport-panel');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(viewportPanel.clientWidth, viewportPanel.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d1b2e);
+    scene.fog = new THREE.FogExp2(0x0d1b2e, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(40, viewportPanel.clientWidth / viewportPanel.clientHeight, 0.1, 220);
+    camera.position.set(18.5, 13.5, 24.5);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 4.6, 0);
+    controls.minDistance = 5.5;
+    controls.maxDistance = 52;
+    controls.maxPolarAngle = Math.PI * 0.485;
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xb8dcff, 0x1e293b, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.65);
+    sunLight.position.set(20, 32, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 85;
+    const sc = 24;
+    sunLight.shadow.camera.left = -sc;
+    sunLight.shadow.camera.right = sc;
+    sunLight.shadow.camera.top = sc;
+    sunLight.shadow.camera.bottom = -sc;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Shared PBR Materials
+    const matConcrete = new THREE.MeshStandardMaterial({ map: TEX.concrete, roughness: 0.72, metalness: 0.05 });
+    const matOakFloor = new THREE.MeshStandardMaterial({ map: TEX.oak, roughness: 0.55, metalness: 0.05 });
+    const matTravertine = new THREE.MeshStandardMaterial({ map: TEX.travertine, roughness: 0.35, metalness: 0.08 });
+    const matMullion = new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.32, metalness: 0.85 });
+    const matCedar = new THREE.MeshStandardMaterial({ color: 0x9c6639, roughness: 0.65, metalness: 0.05 });
+    const matWalnut = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.48, metalness: 0.08 });
+    const matLeather = new THREE.MeshStandardMaterial({ color: 0x2a2d35, roughness: 0.45, metalness: 0.1 });
+    const matFabric = new THREE.MeshStandardMaterial({ color: 0x3b4d66, roughness: 0.85 });
+    const matACBody = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3 });
+    const matGlassFacade = new THREE.MeshPhysicalMaterial({
+      color: 0x88d4ff,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.08,
+      metalness: 0.15,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const matGlassPartition = new THREE.MeshPhysicalMaterial({
+      color: 0xaadfff,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.1,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const matWater = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      roughness: 0.08,
+      metalness: 0.55,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xe4b59a, roughness: 0.6 });
+    const matClothes = [
+      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.7 }),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }),
+    ];
+
+    function addBox(w, h, d, mat, x, y, z, parent, cast = true) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+
+    // =========================================================================
+    // 4. LANDSCAPED CAMPUS PLAZA, WATER FEATURE & TREES
+    // =========================================================================
+    // Outer Grass Lawn
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.92 }));
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = -0.32;
+    lawn.receiveShadow = true;
+    scene.add(lawn);
+
+    // Concrete Podium / Plaza Pavers
+    addBox(34, 0.55, 22, new THREE.MeshStandardMaterial({ map: TEX.pavers, roughness: 0.78 }), 0, -0.05, 0.5, scene, false);
+
+    // Entrance Steps & Glowing Perimeter Strip
+    addBox(5.2, 0.14, 1.4, matConcrete, 0, 0.28, 5.5, scene);
+    addBox(4.4, 0.14, 0.9, matConcrete, 0, 0.42, 5.2, scene);
+    const perimeterStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(14.4, 0.06, 10.2),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.35 })
+    );
+    perimeterStrip.position.set(0, 0.24, 0);
+    scene.add(perimeterStrip);
+
+    // Reflective Water Feature (Front-Left Courtyard)
+    addBox(5.8, 0.28, 3.6, matConcrete, -5.6, 0.35, 7.2, scene);
+    const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.2), matWater);
+    waterMesh.rotation.x = -Math.PI / 2;
+    waterMesh.position.set(-5.6, 0.51, 7.2);
+    scene.add(waterMesh);
+
+    // Manicured Campus Trees & Planters
+    function addTree(x, z, scale = 1.0) {
+      const tg = new THREE.Group();
+      tg.position.set(x, 0.22, z);
+      const planter = new THREE.Mesh(new THREE.BoxGeometry(1.1 * scale, 0.45, 1.1 * scale), matConcrete);
+      planter.position.y = 0.22;
+      tg.add(planter);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * scale, 0.14 * scale, 1.4 * scale, 8), matWalnut);
+      trunk.position.y = 1.0 * scale;
+      trunk.castShadow = true;
+      tg.add(trunk);
+      const canopyMat = new THREE.MeshStandardMaterial({ color: 0x22663a, roughness: 0.82 });
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85 * scale, 1), canopyMat);
+      c1.position.set(0, 2.0 * scale, 0);
+      c1.castShadow = true;
+      tg.add(c1);
+      const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6 * scale, 1), canopyMat);
+      c2.position.set(0.35 * scale, 2.35 * scale, 0.2 * scale);
+      tg.add(c2);
+      scene.add(tg);
+    }
+    addTree(-9.2, 7.6, 1.1);
+    addTree(8.8, 7.6, 1.05);
+    addTree(-9.2, -6.4, 1.2);
+    addTree(9.2, -6.4, 1.15);
+
+    // =========================================================================
+    // 5. ARCHITECTURAL 3-STORY BUILDING & 12 HYPER-DETAILED ROOMS
+    // =========================================================================
+    const buildingGroup = new THREE.Group();
+    buildingGroup.position.y = 0.22;
+    scene.add(buildingGroup);
+
+    const floorGroups = { 1: new THREE.Group(), 2: new THREE.Group(), 3: new THREE.Group() };
+    Object.values(floorGroups).forEach((g) => buildingGroup.add(g));
+
+    const roofGroup = new THREE.Group();
+    buildingGroup.add(roofGroup);
+
+    const frontFacadeGroup = new THREE.Group();
+    buildingGroup.add(frontFacadeGroup);
+
+    const FLOOR_H = 3.35;
+    const roomMeshes = {};
+    const rooftopFans = [];
+    const raycastTargets = [];
+    const exteriorWalls = [];
+
+    // Entrance Glass Canopy
+    const canopy = addBox(4.8, 0.12, 1.9, matMullion, 0, 2.75, 5.65, frontFacadeGroup);
+    const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 1.6), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+    canopyGlow.position.set(0, 2.68, 5.65);
+    frontFacadeGroup.add(canopyGlow);
+
+    // Articulated 3D Person Helper (Seated or Standing)
+    function createPerson(colorIdx, seated = false) {
+      const pg = new THREE.Group();
+      const clothMat = matClothes[colorIdx % matClothes.length];
+      const yOff = seated ? -0.32 : 0;
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), matSkin);
+      head.position.y = 1.32 + yOff;
+      head.castShadow = true;
+      pg.add(head);
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.52, 8), clothMat);
+      torso.position.y = 0.92 + yOff;
+      torso.castShadow = true;
+      pg.add(torso);
+
+      // Arms
+      [-0.18, 0.18].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.038, 0.42, 6), clothMat);
+        arm.position.set(ax, 0.9 + yOff, seated ? 0.12 : 0);
+        arm.rotation.x = seated ? -0.75 : 0;
+        pg.add(arm);
+      });
+
+      // Legs
+      [-0.07, 0.07].forEach((lx) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, seated ? 0.38 : 0.62, 6), matMullion);
+        leg.position.set(lx, seated ? 0.22 : 0.31, seated ? 0.14 : 0);
+        pg.add(leg);
+      });
+      return pg;
+    }
+
+    // Build 3 Floors
+    for (let f = 1; f <= 3; f++) {
+      const fg = floorGroups[f];
+      const baseY = (f - 1) * FLOOR_H;
+
+      // Floor Slab Spandrel + Flooring Material (Travertine on F1, Herringbone Oak on F2 & F3)
+      addBox(14.0, 0.26, 9.8, matConcrete, 0, baseY + 0.13, 0, fg);
+      const floorMat = f === 1 ? matTravertine : matOakFloor;
+      addBox(13.6, 0.05, 9.4, floorMat, 0, baseY + 0.28, 0, fg, false);
+
+      // Structural Columns
+      [[-6.8, -4.7], [6.8, -4.7], [-6.8, 4.7], [6.8, 4.7], [0, -4.7], [0, 4.7]].forEach(([cx, cz]) => {
+        addBox(0.32, FLOOR_H, 0.32, matMullion, cx, baseY + FLOOR_H / 2, cz, fg);
+      });
+
+      // Back Architectural Concrete Wall
+      const backWall = addBox(13.8, FLOOR_H, 0.22, matConcrete, 0, baseY + FLOOR_H / 2, -4.75, fg);
+      exteriorWalls.push(backWall);
+
+      // Side Curtain-Wall Glass + Mullions + Cedar Brise-Soleil Fins
+      [-6.85, 6.85].forEach((sx) => {
+        const sideGlass = new THREE.Mesh(new THREE.PlaneGeometry(9.4, FLOOR_H - 0.25), matGlassFacade);
+        sideGlass.rotation.y = Math.PI / 2;
+        sideGlass.position.set(sx, baseY + FLOOR_H / 2, 0);
+        fg.add(sideGlass);
+        for (let z = -3.6; z <= 3.6; z += 1.2) {
+          addBox(0.08, FLOOR_H - 0.2, 0.24, matCedar, sx + (sx > 0 ? 0.12 : -0.12), baseY + FLOOR_H / 2, z, fg, false);
+        }
+      });
+
+      // Interior Glass Cross Partitions
+      addBox(0.1, FLOOR_H * 0.88, 9.2, matGlassPartition, 0, baseY + FLOOR_H * 0.44, 0, fg, false);
+      addBox(13.4, FLOOR_H * 0.88, 0.1, matGlassPartition, 0, baseY + FLOOR_H * 0.44, 0, fg, false);
+
+      // Cantilevered Front Balcony + Glass Balustrade (Floors 2 & 3)
+      if (f >= 2) {
+        addBox(14.2, 0.18, 1.1, matConcrete, 0, baseY + 0.12, 5.25, fg);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(14.1, 0.85, 0.06), matGlassFacade);
+        rail.position.set(0, baseY + 0.62, 5.75);
+        fg.add(rail);
+      }
+
+      // Front Curtain-Wall Glass + Aluminum Mullions (Hidden in Cutaway Mode)
+      const frontPane = new THREE.Mesh(new THREE.PlaneGeometry(13.6, FLOOR_H - 0.28), matGlassFacade);
+      frontPane.position.set(0, baseY + FLOOR_H / 2, 4.72);
+      frontFacadeGroup.add(frontPane);
+      for (let mx = -5.4; mx <= 5.4; mx += 1.8) {
+        addBox(0.08, FLOOR_H - 0.26, 0.12, matMullion, mx, baseY + FLOOR_H / 2, 4.74, frontFacadeGroup, false);
+      }
+
+      // Build 4 Hyper-Detailed Rooms on This Floor
+      ROOM_TEMPLATES.filter((r) => r.floor === f).forEach((tpl) => {
+        const rg = new THREE.Group();
+        rg.position.set(tpl.x, baseY + 0.30, tpl.z);
+        fg.add(rg);
+
+        // Raycast HitBox
+        const hitBox = new THREE.Mesh(
+          new THREE.BoxGeometry(6.4, FLOOR_H - 0.35, 4.3),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitBox.position.set(0, (FLOOR_H - 0.35) / 2, 0);
+        hitBox.userData = { roomId: tpl.id };
+        rg.add(hitBox);
+        raycastTargets.push(hitBox);
+
+        // Selection / Anomaly Floor Glow Border
+        const floorHighlight = new THREE.Mesh(
+          new THREE.PlaneGeometry(6.2, 4.1),
+          new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+        );
+        floorHighlight.rotation.x = -Math.PI / 2;
+        floorHighlight.position.y = 0.025;
+        rg.add(floorHighlight);
+
+        // Ceiling LED Panel + Real PointLight
+        const lightPanelMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0xfff3d1,
+          emissiveIntensity: 1.5,
+          roughness: 0.2,
+        });
+        const lightPanel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.06, 1.1), lightPanelMat);
+        lightPanel.position.set(0, FLOOR_H - 0.34, 0);
+        rg.add(lightPanel);
+
+        const roomLight = new THREE.PointLight(0xffe8b8, 0.75, 7.5, 1.8);
+        roomLight.position.set(0, FLOOR_H - 0.7, 0);
+        rg.add(roomLight);
+
+        // 5-Blade Modern Ceiling Fans (2 per room)
+        const fans = [];
+        [-1.65, 1.65].forEach((fx) => {
+          const fanGroup = new THREE.Group();
+          fanGroup.position.set(fx, FLOOR_H - 0.48, 0);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8), matMullion);
+          rod.position.y = 0.12;
+          fanGroup.add(rod);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 12), matMullion);
+          fanGroup.add(hub);
+          for (let b = 0; b < 5; b++) {
+            const ang = (b * Math.PI * 2) / 5;
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.02, 0.13), matCedar);
+            blade.rotation.y = ang;
+            blade.position.x = Math.cos(ang) * 0.42;
+            blade.position.z = -Math.sin(ang) * 0.42;
+            fanGroup.add(blade);
+          }
+          rg.add(fanGroup);
+          fans.push(fanGroup);
+        });
+
+        // Wall-Mounted Split AC Unit + Status LED + Cool-Air Mist Particles
+        addBox(1.25, 0.34, 0.26, matACBody, 0, FLOOR_H - 0.85, -1.95, rg);
+        addBox(1.05, 0.04, 0.05, matMullion, 0, FLOOR_H - 0.96, -1.82, rg, false);
+        const acLedMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+        const acLed = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.02), acLedMat);
+        acLed.position.set(0.42, FLOOR_H - 0.88, -1.81);
+        rg.add(acLed);
+
+        const acParticles = [];
+        for (let p = 0; p < 6; p++) {
+          const pt = new THREE.Mesh(
+            new THREE.SphereGeometry(0.045, 6, 6),
+            new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65 })
+          );
+          pt.position.set(-0.4 + p * 0.16, FLOOR_H - 1.05, -1.75);
+          pt.userData = { offset: p * 0.33 };
+          rg.add(pt);
+          acParticles.push(pt);
+        }
+
+        // Dynamic Plug/Screen Material per room
+        const screenMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          emissive: 0x00e5ff,
+          emissiveIntensity: 0.85,
+          roughness: 0.2,
+        });
+
+        // --- ROOM-SPECIFIC DETAILED FURNISHING ---
+        const isSeatedRoom = ['ai_bay', 'board', 'cowork', 'huddle', 'exec', 'iot', 'library', 'bms'].includes(tpl.type);
+
+        if (tpl.type === 'lobby') {
+          // Curved Marble Reception Desk + Dual Monitors + Leather Sofa + Floating Staircase
+          addBox(2.4, 1.0, 0.7, matTravertine, -0.8, 0.5, -0.7, rg);
+          addBox(0.5, 0.32, 0.04, screenMat, -1.1, 1.18, -0.75, rg);
+          addBox(0.5, 0.32, 0.04, screenMat, -0.45, 1.18, -0.75, rg);
+          addBox(2.0, 0.45, 0.85, matLeather, 1.4, 0.22, 0.6, rg);
+          addBox(2.0, 0.55, 0.18, matLeather, 1.4, 0.55, 0.95, rg);
+          addBox(1.2, 0.32, 0.65, matGlassFacade, 1.4, 0.16, -0.35, rg);
+          // Architectural Floating Timber Steps
+          for (let st = 0; st < 7; st++) {
+            addBox(1.1, 0.08, 0.32, matCedar, -2.2, 0.35 + st * 0.42, 1.4 - st * 0.32, rg);
+          }
+        } else if (tpl.type === 'server') {
+          // 4 Detailed Server Rack Cabinets with Procedural LED Panels + Operator Desk
+          const rackMat = new THREE.MeshStandardMaterial({ map: TEX.serverRack, emissiveMap: TEX.serverRack, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 });
+          for (let s = 0; s < 4; s++) {
+            addBox(0.85, 2.2, 0.9, rackMat, -1.95 + s * 1.3, 1.1, -0.95, rg);
+          }
+          addBox(1.6, 0.08, 0.7, matCedar, 0, 0.72, 1.0, rg);
+          addBox(0.65, 0.4, 0.04, screenMat, 0, 0.98, 0.85, rg);
+        } else if (tpl.type === 'cafe') {
+          // Espresso Counter + Coffee Machine + Round Bistro Tables
+          addBox(2.6, 0.95, 0.75, matWalnut, -1.2, 0.47, -1.2, rg);
+          addBox(0.55, 0.45, 0.4, matMullion, -1.6, 1.17, -1.2, rg);
+          [-1.2, 1.4].forEach((bx) => {
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 16), matCedar);
+            top.position.set(bx, 0.74, 0.65);
+            rg.add(top);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.18, 0.72, 10), matMullion);
+            leg.position.set(bx, 0.36, 0.65);
+            rg.add(leg);
+          });
+        } else if (tpl.type === 'bms') {
+          // Curved SCADA Desk + 3 Glowing Screens + High-Voltage Switchgear Cabinets
+          addBox(3.0, 0.08, 0.9, matWalnut, 0, 0.74, 0.2, rg);
+          [-0.95, 0, 0.95].forEach((sx) => {
+            addBox(0.75, 0.46, 0.05, screenMat, sx, 1.05, 0.0, rg);
+          });
+          [-1.8, 0, 1.8].forEach((cx) => {
+            addBox(1.1, 2.1, 0.6, matMullion, cx, 1.05, -1.45, rg);
+          });
+        } else if (tpl.type === 'ai_bay') {
+          // 4 L-Shaped Oak Workstations with Dual Monitors & Ergonomic Chairs
+          [[-1.4, -0.7], [1.4, -0.7], [-1.4, 0.9], [1.4, 0.9]].forEach(([dx, dz]) => {
+            addBox(1.85, 0.07, 0.8, matCedar, dx, 0.74, dz, rg);
+            addBox(0.5, 0.32, 0.04, screenMat, dx - 0.35, 0.96, dz - 0.18, rg);
+            addBox(0.5, 0.32, 0.04, screenMat, dx + 0.35, 0.96, dz - 0.18, rg);
+            addBox(0.45, 0.48, 0.45, matLeather, dx, 0.26, dz + 0.55, rg);
+          });
+        } else if (tpl.type === 'board') {
+          // Oval Walnut Conference Table + 6 Chairs + 85" Wall Display
+          const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.09, 24), matWalnut);
+          tbl.scale.set(1.35, 1, 0.75);
+          tbl.position.set(0, 0.76, 0.1);
+          rg.add(tbl);
+          [-1.2, 0, 1.2].forEach((cx) => {
+            addBox(0.44, 0.5, 0.44, matLeather, cx, 0.28, -0.95, rg);
+            addBox(0.44, 0.5, 0.44, matLeather, cx, 0.28, 1.15, rg);
+          });
+          addBox(2.4, 1.25, 0.08, screenMat, 0, 1.65, -1.95, rg);
+        } else if (tpl.type === 'cowork' || tpl.type === 'library') {
+          // Shared Worktable + Modular Sofa + Colorful Bookshelf
+          addBox(2.6, 0.08, 1.1, matCedar, -0.9, 0.74, 0.3, rg);
+          addBox(2.0, 0.42, 0.8, matFabric, 1.5, 0.21, 0.85, rg);
+          // Bookshelf with colorful book blocks
+          addBox(2.2, 2.0, 0.38, matWalnut, 1.2, 1.0, -1.65, rg);
+          [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b].forEach((col, bi) => {
+            addBox(0.35, 0.26, 0.28, new THREE.MeshStandardMaterial({ color: col }), 0.45 + bi * 0.48, 1.35, -1.6, rg, false);
+          });
+        } else if (tpl.type === 'exec') {
+          // Director's Oak Executive Desk + High-Back Chair + Lounge Sofa + Wall Art
+          addBox(2.2, 0.09, 1.0, matWalnut, -0.8, 0.76, -0.5, rg);
+          addBox(0.55, 0.95, 0.5, matLeather, -0.8, 0.5, -1.15, rg);
+          addBox(0.65, 0.38, 0.04, screenMat, -0.8, 1.02, -0.55, rg);
+          addBox(2.0, 0.45, 0.85, matLeather, 1.5, 0.22, 0.75, rg);
+          addBox(1.4, 0.9, 0.06, new THREE.MeshStandardMaterial({ color: 0x0284c7 }), -1.4, 1.75, -1.95, rg, false);
+        } else if (tpl.type === 'iot') {
+          // IoT Workbenches + Test Oscilloscopes + Storage Shelving
+          [-1.3, 1.3].forEach((bx) => {
+            addBox(2.0, 0.08, 0.9, matConcrete, bx, 0.82, 0.2, rg);
+            addBox(0.45, 0.32, 0.32, screenMat, bx - 0.3, 1.04, 0.1, rg);
+          });
+          addBox(2.4, 1.9, 0.45, matMullion, 0, 0.95, -1.65, rg);
+        } else {
+          // Huddle Pod / Sky Lounge & Terrace
+          const rTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 20), matCedar);
+          rTbl.position.set(0, 0.72, 0.2);
+          rg.add(rTbl);
+          addBox(1.8, 0.4, 0.8, matFabric, -1.4, 0.2, -0.8, rg);
+          addBox(1.6, 0.95, 0.06, screenMat, 1.2, 1.55, -1.95, rg);
+        }
+
+        // Articulated 3D Occupants Pool (Up to 6 per room)
+        const people = [];
+        for (let i = 0; i < 6; i++) {
+          const p = createPerson(i + f, isSeatedRoom);
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          p.position.set(-1.55 + col * 1.55, 0, -0.35 + row * 1.35);
+          p.rotation.y = row === 0 ? 0 : Math.PI;
+          p.userData = { phase: i * 1.1 };
+          p.visible = false;
+          rg.add(p);
+          people.push(p);
+        }
+
+        roomMeshes[tpl.id] = {
+          group: rg,
+          hitBox,
+          lightPanelMat,
+          roomLight,
+          screenMat,
+          acLedMat,
+          fans,
+          people,
+          acParticles,
+          floorHighlight,
+          worldCenter: new THREE.Vector3(tpl.x, baseY + 1.65, tpl.z),
+        };
+      });
+    }
+
+    // --- Rooftop Slab, Safety Parapet, Mechanical Penthouse, Chiller Fans & Rooftop Solar ---
+    const roofY = 3 * FLOOR_H;
+    addBox(14.2, 0.3, 10.0, matConcrete, 0, roofY + 0.15, 0, roofGroup);
+    // Parapet Walls
+    addBox(14.2, 0.75, 0.2, matConcrete, 0, roofY + 0.65, -4.9, roofGroup);
+    addBox(14.2, 0.75, 0.2, matConcrete, 0, roofY + 0.65, 4.9, roofGroup);
+    addBox(0.2, 0.75, 10.0, matConcrete, -7.0, roofY + 0.65, 0, roofGroup);
+    addBox(0.2, 0.75, 10.0, matConcrete, 7.0, roofY + 0.65, 0, roofGroup);
+
+    // Mechanical Penthouse + 2 Spinning Chiller Fans
+    addBox(4.8, 1.45, 3.6, matMullion, -2.8, roofY + 1.0, -1.6, roofGroup);
+    [-3.9, -1.7].forEach((fx) => {
+      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.35, 16), matConcrete);
+      housing.position.set(fx, roofY + 1.85, -1.6);
+      roofGroup.add(housing);
+      const blades = new THREE.Group();
+      blades.position.set(fx, roofY + 2.0, -1.6);
+      for (let b = 0; b < 4; b++) {
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.16), matMullion);
+        bl.rotation.y = (b * Math.PI) / 4;
+        blades.add(bl);
+      }
+      roofGroup.add(blades);
+      rooftopFans.push(blades);
+    });
+
+    // Rooftop Solar Panel Array
+    const solarPanelMat = new THREE.MeshStandardMaterial({
+      map: TEX.solar,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+      metalness: 0.55,
+    });
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 1.2), solarPanelMat);
+        sp.position.set(1.4 + c * 2.0, roofY + 0.75, -2.0 + r * 2.4);
+        sp.rotation.x = 0.28;
+        roofGroup.add(sp);
+      }
+    }
+
+    // =========================================================================
+    // 6. POWER SUPPLY INFRASTRUCTURE & ANIMATED ELECTRICITY TRAVEL
+    // =========================================================================
+    const powerGroup = new THREE.Group();
+    scene.add(powerGroup);
+
+    // (A) Left Courtyard: High-Voltage Grid Substation
+    const gridSub = new THREE.Group();
+    gridSub.position.set(-12.2, 0.22, 1.6);
+    powerGroup.add(gridSub);
+    addBox(3.6, 0.28, 4.0, matConcrete, 0, 0.14, 0, gridSub);
+    addBox(2.2, 2.2, 2.5, matMullion, 0, 1.38, 0, gridSub);
+    // Cooling fins & Ceramic Insulators
+    const coilMat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 1.1 });
+    [-0.65, 0, 0.65].forEach((cz) => {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.15, 12), coilMat);
+      ins.position.set(0, 2.95, cz);
+      gridSub.add(ins);
+    });
+
+    // (B) Right Courtyard: Angled Solar Microgrid (3 Tilted Racks + Inverter)
+    const solarSub = new THREE.Group();
+    solarSub.position.set(12.2, 0.22, 1.6);
+    powerGroup.add(solarSub);
+    for (let i = 0; i < 3; i++) {
+      const rack = new THREE.Group();
+      rack.position.set(0, 1.15, -2.3 + i * 2.3);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 8), matMullion);
+      post.position.y = -0.58;
+      rack.add(post);
+      const pv = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 1.7), solarPanelMat);
+      pv.rotation.z = 0.35;
+      rack.add(pv);
+      solarSub.add(rack);
+    }
+    addBox(0.9, 1.2, 0.7, matConcrete, -1.6, 0.6, 2.8, solarSub);
+
+    // (C) Central Smart Distribution Hub
+    const hubPos = new THREE.Vector3(0, 0.72, 7.6);
+    addBox(2.0, 1.0, 1.4, matMullion, hubPos.x, hubPos.y, hubPos.z, powerGroup);
+    const hubLed = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 1.44), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+    hubLed.position.set(hubPos.x, hubPos.y + 0.22, hubPos.z);
+    powerGroup.add(hubLed);
+
+    // Animated Power Conduit Curves + Glowing Orbs with Additive Halo Sprites
+    const powerPaths = [];
+    function createConduitPath(points, colorHex, type, roomId = null) {
+      const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.12);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45 });
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.045, 6, false), tubeMat);
+      powerGroup.add(tube);
+
+      const particles = [];
+      const count = type === 'trunk' ? 6 : 3;
+      for (let i = 0; i < count; i++) {
+        const orbGroup = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(type === 'trunk' ? 0.13 : 0.095, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        orbGroup.add(core);
+        const haloMat = new THREE.SpriteMaterial({
+          map: TEX.glow,
+          color: colorHex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const halo = new THREE.Sprite(haloMat);
+        halo.scale.set(type === 'trunk' ? 0.95 : 0.7, type === 'trunk' ? 0.95 : 0.7, 1);
+        orbGroup.add(halo);
+        powerGroup.add(orbGroup);
+        particles.push({ group: orbGroup, haloMat, t: i / count });
+      }
+      powerPaths.push({ curve, particles, type, roomId, tubeMat });
+    }
+
+    createConduitPath([new THREE.Vector3(-10.8, 1.1, 1.6), new THREE.Vector3(-6.8, 0.45, 7.6), hubPos.clone()], 0x00e5ff, 'trunk', 'GRID');
+    createConduitPath([new THREE.Vector3(10.8, 1.1, 1.6), new THREE.Vector3(6.8, 0.45, 7.6), hubPos.clone()], 0x10b981, 'trunk', 'SOLAR');
+    createConduitPath([hubPos.clone(), new THREE.Vector3(0, 0.65, 4.9), new THREE.Vector3(0, 0.65, 0), new THREE.Vector3(0, 8.8, 0)], 0x00e5ff, 'trunk', 'RISER');
+
+    ROOM_TEMPLATES.forEach((tpl) => {
+      const y = (tpl.floor - 1) * FLOOR_H + 3.05;
+      createConduitPath([
+        new THREE.Vector3(0, y, 0),
+        new THREE.Vector3(tpl.x * 0.5, y, tpl.z * 0.5),
+        new THREE.Vector3(tpl.x, y, tpl.z),
+      ], 0x00e5ff, 'room', tpl.id);
+    });
+
+    // =========================================================================
+    // 7. 3D RAIN WEATHER PARTICLE SYSTEM
+    // =========================================================================
+    const rainCount = 900;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 38;
+      rainPos[i * 3 + 1] = Math.random() * 22;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 28;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainPoints = new THREE.Points(
+      rainGeo,
+      new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.14, transparent: true, opacity: 0.65 })
+    );
+    rainPoints.visible = false;
+    scene.add(rainPoints);
+
+    // =========================================================================
+    // 8. CAMERA PRESETS & RAYCASTING
+    // =========================================================================
+    let camAnim = null;
+    function flyCamera(posArr, targetArr) {
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: new THREE.Vector3(...posArr),
+        startTarget: controls.target.clone(),
+        endTarget: new THREE.Vector3(...targetArr),
+        progress: 0,
+      };
+    }
+
+    const CAM_PRESETS = {
+      overview: { pos: [18.5, 13.5, 24.5], target: [0, 4.6, 0] },
+      grid:     { pos: [0, 12.0, 26.0],    target: [0, 2.2, 3.5] },
+      cutaway:  { pos: [0.5, 10.5, 18.5],  target: [0, 4.5, 0] },
+      top:      { pos: [0.1, 30.0, 6.5],   target: [0, 3.0, 0] },
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      camAnim = null;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const hits = raycaster.intersectObjects(raycastTargets);
+      if (hits.length > 0 && hits[0].object.userData.roomId) {
+        selectRoom(hits[0].object.userData.roomId, true);
+      }
+    });
+
+    // =========================================================================
+    // 9. SYNC 3D SCENE & UI
+    // =========================================================================
+    function sync3DScene() {
+      const bldg = BUILDINGS[state.buildingId];
+      buildingGroup.scale.set(bldg.scaleX, 1, bldg.scaleZ);
+
+      roofGroup.visible = !state.cutaway && state.isolateFloor === 'all';
+      frontFacadeGroup.visible = !state.cutaway;
+      powerGroup.visible = state.showCables;
+      rainPoints.visible = state.weather === 'Rainy';
+
+      exteriorWalls.forEach((w) => {
+        w.material = state.xrayWalls ? matGlassPartition : matConcrete;
+      });
+
+      for (let f = 1; f <= 3; f++) {
+        floorGroups[f].visible = (state.isolateFloor === 'all' || Number(state.isolateFloor) === f);
+      }
+
+      // Mood Lighting
+      const heroBldg = document.getElementById('hero-bldg-label');
+      const heroKw = document.getElementById('hero-kw');
+      if (state.mood === 'Night') {
+        scene.background.setHex(0x0c111d);
+        scene.fog.color.setHex(0x0c111d);
+        sunLight.intensity = 0.28;
+        sunLight.color.setHex(0x7c9ad6);
+        hemiLight.intensity = 0.32;
+        if (heroBldg) heroBldg.style.color = '#e2e8f0';
+        if (heroKw) heroKw.style.color = '#ffffff';
+      } else if (state.mood === 'Golden') {
+        scene.background.setHex(0xdcc2a7);
+        scene.fog.color.setHex(0xdcc2a7);
+        sunLight.intensity = 1.45;
+        sunLight.color.setHex(0xffb366);
+        sunLight.position.set(-22, 16, 18);
+        hemiLight.intensity = 0.72;
+        if (heroBldg) heroBldg.style.color = '#161618';
+        if (heroKw) heroKw.style.color = '#161618';
+      } else {
+        scene.background.setHex(0xe7d9c7);
+        scene.fog.color.setHex(0xe7d9c7);
+        sunLight.intensity = state.weather === 'Clear' ? 1.55 : 1.05;
+        sunLight.color.setHex(0xfff5e4);
+        sunLight.position.set(20, 32, 18);
+        hemiLight.intensity = 0.92;
+        if (heroBldg) heroBldg.style.color = '#161618';
+        if (heroKw) heroKw.style.color = '#161618';
+      }
+
+      const totals = getCampusTotals();
+      solarPanelMat.emissiveIntensity = Math.min(1.4, totals.solarKw / 22);
+
+      Object.values(state.rooms).forEach((r) => {
+        const rm = roomMeshes[r.id];
+        if (!rm) return;
+
+        const visPeople = Math.min(rm.people.length, Math.ceil((r.occ / Math.max(1, r.maxOcc)) * rm.people.length));
+        rm.people.forEach((p, idx) => { p.visible = idx < visPeople; });
+
+        if (r.lightsOn) {
+          rm.lightPanelMat.emissive.setHex(r.anomaly ? 0xff3b5c : 0xfff3d1);
+          rm.lightPanelMat.emissiveIntensity = r.anomaly ? 1.9 : 1.4;
+          rm.roomLight.intensity = state.mood === 'Night' ? 1.35 : 0.7;
+          rm.roomLight.color.setHex(r.anomaly ? 0xff3b5c : 0xffe8b8);
+        } else {
+          rm.lightPanelMat.emissive.setHex(0x0f172a);
+          rm.lightPanelMat.emissiveIntensity = 0.08;
+          rm.roomLight.intensity = 0;
+        }
+
+        rm.screenMat.emissiveIntensity = r.plugsOn ? 0.85 : 0.02;
+        rm.acLedMat.color.setHex(r.acOn ? (r.anomaly === 'HVAC Spike' ? 0xff3b5c : 0x00e5ff) : 0x334155);
+        rm.acParticles.forEach((pt) => { pt.visible = r.acOn; });
+
+        if (r.id === state.selectedRoomId) {
+          rm.floorHighlight.material.color.setHex(r.anomaly ? 0xff3b5c : 0x00e5ff);
+          rm.floorHighlight.material.opacity = 0.24;
+        } else if (r.anomaly) {
+          rm.floorHighlight.material.color.setHex(0xff3b5c);
+          rm.floorHighlight.material.opacity = 0.16;
+        } else {
+          rm.floorHighlight.material.opacity = 0.0;
+        }
+      });
+    }
+
+    function renderBuildingPills() {
+      const container = document.getElementById('building-selector');
+      container.innerHTML = Object.values(BUILDINGS).map((b) => {
+        const active = b.id === state.buildingId;
+        return `<button data-bldg="${b.id}" class="bldg-pill px-2.5 py-0.5 rounded-full font-mono text-[10px] transition-all ${
+          active ? 'bg-tangerine text-white font-bold shadow' : 'glass-hud text-charcoal/80 hover:text-charcoal'
+        }">${b.id}</button>`;
+      }).join('');
+      container.querySelectorAll('.bldg-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.buildingId = btn.dataset.bldg;
+          Object.values(state.rooms).forEach((r) => { r.manualOverride = false; });
+          loadBuildingSeries(state.buildingId);
+        });
+      });
+    }
+
+    function renderHUD() {
+      const bldg = BUILDINGS[state.buildingId];
+      const totals = getCampusTotals();
+
+      document.getElementById('hero-bldg-label').textContent = `BLDG ${bldg.id} · ${bldg.area.toLocaleString()} M²`;
+      document.getElementById('hero-kw').innerHTML = `${totals.totalKw.toFixed(1)} <span class="text-2xl sm:text-4xl font-bold text-tangerine">kW</span>`;
+      document.getElementById('hero-cost').textContent = `₹${Math.round(totals.totalKw * 8).toLocaleString()} / hr`;
+      document.getElementById('hero-occ').textContent = `${totals.totalOcc} People`;
+      document.getElementById('hero-score').textContent = `SCORE ${bldg.score}/100`;
+
+      document.getElementById('clock-display').textContent = `${String(state.hour).padStart(2, '0')}:00`;
+      const alertEl = document.getElementById('anomaly-count-badge');
+      alertEl.textContent = totals.anomalyCount > 0 ? `${totals.anomalyCount} Alert${totals.anomalyCount > 1 ? 's' : ''}` : 'All Normal';
+      alertEl.className = `font-mono text-[10px] font-semibold ${totals.anomalyCount > 0 ? 'text-[#ff3b5c]' : 'text-emerald-700'}`;
+
+      const phaseBadge = document.getElementById('day-phase-badge');
+      if (state.hour >= 9 && state.hour <= 17) {
+        phaseBadge.textContent = 'PEAK DAY';
+        phaseBadge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-tangerine/15 text-tangerine font-semibold';
+      } else if (state.hour >= 6 && state.hour <= 19) {
+        phaseBadge.textContent = 'SHOULDER';
+        phaseBadge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 font-semibold';
+      } else {
+        phaseBadge.textContent = 'NIGHT BASE';
+        phaseBadge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-charcoal/10 text-charcoal font-semibold';
+      }
+
+      document.getElementById('solar-kw-val').textContent = totals.solarKw.toFixed(1);
+      document.getElementById('grid-kw-val').textContent = totals.gridKw.toFixed(1);
+      const solarPct = totals.totalKw > 0 ? Math.round((totals.solarKw / totals.totalKw) * 100) : 0;
+      document.getElementById('solar-bar').style.width = `${solarPct}%`;
+      document.getElementById('grid-bar').style.width = `${100 - solarPct}%`;
+    }
+
+    function renderCADFloorPlan() {
+      const f = state.activeFloor;
+      const rooms = Object.values(state.rooms).filter((r) => r.floor === f);
+      const floorOcc = rooms.reduce((s, r) => s + r.occ, 0);
+      const floorMax = rooms.reduce((s, r) => s + r.maxOcc, 0);
+      const floorKw = rooms.reduce((s, r) => s + r.kw.total, 0);
+      const floorArea = Math.round(BUILDINGS[state.buildingId].area / 3);
+
+      document.getElementById('cad-floor-title').textContent = `FLOOR ${f}`;
+      document.getElementById('cad-floor-occ').textContent = `Occupancy: ${floorOcc} / ${floorMax} persons`;
+      document.getElementById('cad-floor-area').textContent = `${floorArea} M²`;
+      document.getElementById('cad-floor-kw').textContent = `${floorKw.toFixed(1)} kW`;
+
+      const quadCoords = {
+        TL: { x: 18,  y: 18,  w: 176, h: 106, cx: 106, cy: 71 },
+        TR: { x: 206, y: 18,  w: 176, h: 106, cx: 294, cy: 71 },
+        BL: { x: 18,  y: 136, w: 176, h: 106, cx: 106, cy: 189 },
+        BR: { x: 206, y: 136, w: 176, h: 106, cx: 294, cy: 189 },
+      };
+
+      const roomBlocks = rooms.map((r) => {
+        const q = quadCoords[r.quad];
+        const isSel = r.id === state.selectedRoomId;
+        const fill = r.anomaly ? 'rgba(255,59,92,0.12)' : isSel ? 'rgba(244,107,26,0.14)' : '#f9f4ee';
+        const stroke = r.anomaly ? '#ff3b5c' : isSel ? '#f46b1a' : '#cbbba7';
+        return `
+          <g class="cad-room-btn cursor-pointer" data-room="${r.id}">
+            <rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${fill}" stroke="${stroke}" stroke-width="${isSel ? 2.4 : 1.2}" />
+            <!-- Architectural Door Swing Arc & CAD Furniture Outline -->
+            <path d="M ${q.x + 14},${q.y + q.h} A 14,14 0 0,1 ${q.x + 28},${q.y + q.h - 14}" fill="none" stroke="rgba(22,22,24,0.22)" stroke-width="0.9" />
+            <rect x="${q.x + 12}" y="${q.y + 12}" width="44" height="16" fill="none" stroke="rgba(22,22,24,0.15)" stroke-width="0.8" />
+            <!-- Animated Power Bus Line -->
+            <path d="M 200,130 L ${q.cx},${q.cy}" fill="none" stroke="${r.anomaly ? '#ff3b5c' : '#f46b1a'}" stroke-width="1.6" class="cad-power-line ${r.anomaly ? 'anomaly-line' : ''}" opacity="${r.kw.total > 0.3 ? 0.9 : 0.25}" />
+            <!-- Telemetry Labels -->
+            <text x="${q.x + 11}" y="${q.y + 49}" fill="#161618" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" font-weight="700">${r.name.toUpperCase()}</text>
+            <text x="${q.x + 11}" y="${q.y + 68}" fill="#52463a" font-family="JetBrains Mono, monospace" font-size="9.5">👥 ${r.occ}/${r.maxOcc} · ${r.kw.total.toFixed(1)} kW</text>
+            <text x="${q.x + 11}" y="${q.y + 86}" fill="${r.anomaly ? '#e11d48' : '#f46b1a'}" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600">${r.anomaly ? '⚠ ' + r.anomaly.toUpperCase() : `AC:${r.acOn?'ON':'OFF'} FAN:${r.fansOn?'ON':'OFF'} LED:${r.lightsOn?'ON':'OFF'}`}</text>
+            ${r.anomaly ? `<circle cx="${q.x + q.w - 15}" cy="${q.y + 16}" r="5" fill="#ff3b5c" class="anomaly-ring" />` : ''}
+          </g>
+        `;
+      }).join('');
+
+      const container = document.getElementById('cad-svg-container');
+      container.innerHTML = `
+        <svg viewBox="0 0 400 260" class="w-full h-full">
+          <rect x="10" y="10" width="380" height="240" fill="none" stroke="#161618" stroke-width="3" />
+          <line x1="10" y1="6" x2="390" y2="6" stroke="rgba(22,22,24,0.2)" stroke-width="0.6" stroke-dasharray="3 3" />
+          ${roomBlocks}
+          <circle cx="200" cy="130" r="10" fill="#161618" stroke="#f46b1a" stroke-width="2" />
+          <text x="200" y="133" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="8" font-weight="700">⚡</text>
+        </svg>
+      `;
+      container.querySelectorAll('.cad-room-btn').forEach((g) => {
+        g.addEventListener('click', () => selectRoom(g.dataset.room, true));
+      });
+    }
+
+    function renderRoomInspector() {
+      const r = state.rooms[state.selectedRoomId];
+      if (!r) return;
+
+      document.getElementById('room-floor-tag').textContent = `F${r.floor}`;
+      document.getElementById('room-name').textContent = r.name.toUpperCase();
+      document.getElementById('room-area').textContent = `${r.area} m²`;
+      document.getElementById('room-occ').textContent = `${r.occ} / ${r.maxOcc} persons`;
+      document.getElementById('room-temp').textContent = `${(r.setpoint + (r.acOn ? 0 : 3.4)).toFixed(1)}°C`;
+      document.getElementById('room-kw').textContent = `${r.kw.total.toFixed(1)} kW`;
+      document.getElementById('room-cost').textContent = `₹${Math.round(r.kw.total * 8)} / hr`;
+
+      const banner = document.getElementById('room-action-banner');
+      const actionText = document.getElementById('room-action-text');
+      if (r.anomaly) {
+        banner.className = 'flex items-center justify-between px-3 py-2 rounded-xl border border-red-400/50 bg-red-50 text-xs';
+        actionText.className = 'font-semibold text-red-700';
+        actionText.textContent = r.recAction || (r.anomaly === 'Lighting Left On' ? 'Dim or switch off lighting' : 'Reduce HVAC / standby');
+      } else {
+        banner.className = 'flex items-center justify-between px-3 py-2 rounded-xl border border-emerald-600/25 bg-emerald-50 text-xs';
+        actionText.className = 'font-semibold text-emerald-800';
+        actionText.textContent = 'Normal Operation';
+      }
+
+      document.getElementById('toggle-ac').classList.toggle('on', r.acOn);
+      document.getElementById('toggle-fans').classList.toggle('on', r.fansOn);
+      document.getElementById('toggle-lights').classList.toggle('on', r.lightsOn);
+      document.getElementById('toggle-plugs').classList.toggle('on', r.plugsOn);
+
+      document.getElementById('stat-ac-count').textContent = `${r.acOn ? r.acTotal : 0}/${r.acTotal} ON · ${r.setpoint.toFixed(0)}°C`;
+      document.getElementById('stat-ac-kw').textContent = `${r.kw.hvac.toFixed(1)} kW`;
+      document.getElementById('stat-fans-count').textContent = `${r.fansOn ? r.fanTotal : 0}/${r.fanTotal} ON`;
+      document.getElementById('stat-fans-kw').textContent = `${r.kw.fans.toFixed(2)} kW`;
+      document.getElementById('stat-lights-count').textContent = `${r.lightsOn ? r.lightTotal : 0}/${r.lightTotal} ON`;
+      document.getElementById('stat-lights-kw').textContent = `${r.kw.lights.toFixed(2)} kW`;
+      document.getElementById('stat-plugs-count').textContent = `${r.plugsOn ? Math.max(1, r.occ) : 0} Active`;
+      document.getElementById('stat-plugs-kw').textContent = `${r.kw.plugs.toFixed(1)} kW`;
+
+      document.getElementById('bar-hvac').textContent = `${r.kw.hvac.toFixed(1)} kW`;
+      document.getElementById('bar-fl').textContent = `${(r.kw.fans + r.kw.lights).toFixed(2)} kW`;
+      const score = r.anomaly ? 68 : 94;
+      const scoreEl = document.getElementById('bar-score');
+      scoreEl.textContent = `${score}/100`;
+      scoreEl.className = `font-display font-bold text-xl leading-tight ${r.anomaly ? 'text-[#ff3b5c]' : 'text-emerald-700'}`;
+    }
+
+    function selectRoom(roomId, focus3D = false) {
+      const r = state.rooms[roomId];
+      if (!r) return;
+      state.selectedRoomId = roomId;
+      state.activeFloor = r.floor;
+      renderCADFloorPlan();
+      renderRoomInspector();
+      sync3DScene();
+      if (focus3D && roomMeshes[roomId]) {
+        const c = roomMeshes[roomId].worldCenter;
+        flyCamera([c.x + 6.8, c.y + 4.5, c.z + 8.8], [c.x, c.y, c.z]);
+      }
+    }
+
+    function updateAll() {
+      updateSimulationState();
+      renderBuildingPills();
+      renderHUD();
+      renderCADFloorPlan();
+      renderRoomInspector();
+      sync3DScene();
+    }
+
+    // =========================================================================
+    // 10. LIVE FASTAPI / SQLITE DATA & CHART.JS ANALYTICS
+    // =========================================================================
+    let forecastChart = null;
+    let splitDonutChart = null;
+    let bdg2Chart = null;
+
+    async function fetchJSON(url, opts) {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function initCharts() {
+      const ctx = document.getElementById('forecast-chart').getContext('2d');
+      forecastChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}h`),
+          datasets: [
+            { label: 'Actual (p)', data: [], borderColor: '#f46b1a', backgroundColor: 'rgba(244,107,26,0.14)', borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true },
+            { label: 'ML Exp', data: [], borderColor: '#161618', borderDash: [4, 3], borderWidth: 1.8, pointRadius: 0, tension: 0.3 },
+            { label: 'HVAC Opt', data: [], borderColor: '#10b981', borderDash: [2, 3], borderWidth: 1.8, pointRadius: 0, tension: 0.3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#52463a', font: { family: 'JetBrains Mono', size: 9.5 }, boxWidth: 10 } } },
+          scales: {
+            x: { ticks: { color: '#6b5e50', font: { size: 9 }, maxTicksLimit: 8 }, grid: { color: '#efe5d8' } },
+            y: { ticks: { color: '#6b5e50', font: { size: 9 } }, grid: { color: '#efe5d8' } },
+          },
+        },
+      });
+
+      const dCtx = document.getElementById('split-donut').getContext('2d');
+      splitDonutChart = new Chart(dCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['HVAC', 'Plugs', 'Lights & Fans'],
+          datasets: [{ data: [48.0, 43.9, 8.1], backgroundColor: ['#f46b1a', '#161618', '#10b981'], borderWidth: 0 }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false } } },
+      });
+
+      const bCtx = document.getElementById('bdg2-chart').getContext('2d');
+      bdg2Chart = new Chart(bCtx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Real Meter', data: [], borderColor: '#f46b1a', borderWidth: 1.8, pointRadius: 0, tension: 0.25 },
+            { label: 'HistGBR Pred', data: [], borderColor: '#161618', borderDash: [4, 3], borderWidth: 1.6, pointRadius: 0, tension: 0.25 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#52463a', font: { family: 'JetBrains Mono', size: 9.5 }, boxWidth: 10 } } },
+          scales: {
+            x: { ticks: { color: '#6b5e50', font: { size: 8.5 }, maxTicksLimit: 6 }, grid: { color: '#efe5d8' } },
+            y: { ticks: { color: '#6b5e50', font: { size: 8.5 } }, grid: { color: '#efe5d8' } },
+          },
+        },
+      });
+    }
+
+    async function loadOverview() {
+      try {
+        const data = await fetchJSON('/api/overview');
+        state.liveOverview = data;
+
+        data.buildings.forEach((b) => {
+          if (BUILDINGS[b.building_id]) {
+            BUILDINGS[b.building_id].area = b.area_sqm;
+            BUILDINGS[b.building_id].meanKw = b.avg_kwh;
+            BUILDINGS[b.building_id].score = b.score;
+          } else {
+            const sf = Math.max(0.82, Math.min(1.08, Math.sqrt(b.area_sqm / 2400)));
+            BUILDINGS[b.building_id] = { id: b.building_id, area: b.area_sqm, meanKw: b.avg_kwh, score: b.score, scaleX: sf, scaleZ: sf };
+          }
+        });
+        renderBuildingPills();
+
+        const k = data.kpis;
+        const ls = data.load_split;
+        document.getElementById('campus-split-summary').textContent = `${(k.total_kwh / 1000).toFixed(1)} MWh · ₹${k.total_cost_inr.toLocaleString()}`;
+        document.getElementById('split-hvac-pct').textContent = `${ls.hvac_pct}%`;
+        document.getElementById('split-plug-pct').textContent = `${ls.plug_pct}%`;
+        document.getElementById('split-light-pct').textContent = `${ls.lighting_pct}%`;
+        if (splitDonutChart) {
+          splitDonutChart.data.datasets[0].data = [ls.hvac_pct, ls.plug_pct, ls.lighting_pct];
+          splitDonutChart.update();
+        }
+
+        const syn = data.metrics.primary_dataset.energy_forecasting;
+        const bdg = data.metrics.bdg2_real_validation.energy_forecasting;
+        const occ = data.metrics.primary_dataset.occupancy_prediction;
+        const anom = data.metrics.primary_dataset.anomaly_detection;
+        const bestSyn = syn[data.metrics.primary_dataset.best_energy_model];
+        const bestBdg = bdg[data.metrics.bdg2_real_validation.best_energy_model];
+
+        document.getElementById('forecast-subtitle').textContent =
+          `Expected bill accuracy: ${(bestSyn.r2 * 100).toFixed(1)}% (within ~${bestSyn.mae} units)`;
+
+        document.getElementById('benchmark-tbody').innerHTML = `
+          <tr class="text-tangerine font-bold">
+            <td class="py-1.5">Building Power Forecast</td>
+            <td class="py-1.5 text-right">±${bestSyn.mae} kWh</td>
+            <td class="py-1.5 text-right">${(bestSyn.r2 * 100).toFixed(1)}%</td>
+          </tr>
+          <tr class="text-emerald-700 font-semibold">
+            <td class="py-1.5">Real Office Meter Check</td>
+            <td class="py-1.5 text-right">±${bestBdg.mae} kWh</td>
+            <td class="py-1.5 text-right">${(bestBdg.r2 * 100).toFixed(1)}%</td>
+          </tr>
+          <tr>
+            <td class="py-1.5">People-Count Forecast</td>
+            <td class="py-1.5 text-right">±${Math.round(occ.mae)} people</td>
+            <td class="py-1.5 text-right">${(occ.r2 * 100).toFixed(1)}%</td>
+          </tr>
+          <tr>
+            <td class="py-1.5">Waste Spike Detection</td>
+            <td class="py-1.5 text-right">Catches ${(anom.residual_zscore_3sigma.recall * 100).toFixed(0)}%</td>
+            <td class="py-1.5 text-right">Active</td>
+          </tr>
+        `;
+
+        const intel = data.metrics.intelligence_score;
+        document.getElementById('intel-total').textContent = `${intel.total_score} / 100`;
+        const pLabels = [
+          ['Power Used for Size', intel.breakdown.energy_intensity, 'bg-charcoal'],
+          ['AC Off When Empty', intel.breakdown.hvac_occupancy_alignment, 'bg-tangerine'],
+          ['Fewer Power Spikes', intel.breakdown.anomaly_free_health, 'bg-amber-500'],
+          ['Lights Off When Empty', intel.breakdown.lighting_standby_efficiency, 'bg-emerald-600'],
+        ];
+        document.getElementById('intel-pillars').innerHTML = pLabels.map(([lbl, val, cls]) => `
+          <div>
+            <div class="flex justify-between mb-0.5"><span class="text-charcoal/75 font-medium">${lbl}</span><span class="font-bold text-charcoal">${val} / 25</span></div>
+            <div class="h-1.5 bg-sand rounded-full overflow-hidden"><div class="h-full ${cls}" style="width:${(val / 25) * 100}%"></div></div>
+          </div>
+        `).join('');
+
+        renderHUD();
+      } catch (err) {
+        console.error('Overview load error:', err);
+      }
+    }
+
+    async function loadBuildingSeries(bid) {
+      try {
+        const data = await fetchJSON(`/api/timeseries?building_id=${bid}&hours=24`);
+        state.liveSeries[bid] = data.series;
+        updateAll();
+        updateForecastChart();
+      } catch (err) {
+        console.error('Timeseries load error:', err);
+        updateAll();
+      }
+    }
+
+    function updateForecastChart() {
+      if (!forecastChart) return;
+      document.getElementById('chart-bldg-tag').textContent = state.buildingId;
+      const series = state.liveSeries[state.buildingId];
+      if (!series || !series.length) return;
+
+      forecastChart.data.labels = series.map((r) => r.timestamp.slice(11, 16));
+      forecastChart.data.datasets[0].data = series.map((r) => r.actual_kwh);
+      forecastChart.data.datasets[1].data = series.map((r) => r.predicted_kwh);
+      forecastChart.data.datasets[2].data = series.map((r) => r.opt_kwh);
+      forecastChart.update();
+    }
+
+    async function loadBDG2Chart(bid) {
+      try {
+        const url = bid ? `/api/bdg2-validation?building_id=${encodeURIComponent(bid)}` : '/api/bdg2-validation';
+        const data = await fetchJSON(url);
+        const sel = document.getElementById('bdg2-select');
+        if (!sel.options.length) {
+          sel.innerHTML = data.buildings.map((b) => `<option value="${b}">${b}</option>`).join('');
+        }
+        sel.value = data.selected_building;
+        if (bdg2Chart) {
+          bdg2Chart.data.labels = data.series.map((r) => r.timestamp.slice(5, 16));
+          bdg2Chart.data.datasets[0].data = data.series.map((r) => r.actual_kwh);
+          bdg2Chart.data.datasets[1].data = data.series.map((r) => r.predicted_kwh);
+          bdg2Chart.update();
+        }
+      } catch (err) {
+        console.error('BDG2 load error:', err);
+      }
+    }
+
+    async function updateSimulatorMetrics(save = false) {
+      document.getElementById('sim-setpoint-val').textContent = `+${state.simSetpointDelta.toFixed(1)}°C`;
+      document.getElementById('sim-solar-val').textContent = `${state.simSolarOffset}%`;
+      try {
+        const res = await fetchJSON('/api/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            building_id: 'ALL',
+            setpoint_delta_c: state.simSetpointDelta,
+            empty_lighting_off: state.simLightsOff,
+            empty_hvac_standby: state.simHvacStandby,
+            solar_offset_pct: state.simSolarOffset,
+            save,
+          }),
+        });
+        document.getElementById('sim-kwh-saved').textContent = `${(res.kwh_saved / 1000).toFixed(1)} MWh`;
+        document.getElementById('sim-pct-saved').textContent = `${res.pct_reduction}%`;
+        document.getElementById('sim-inr-saved').textContent = `₹${(res.cost_saved_inr / 100000).toFixed(2)}L`;
+        document.getElementById('sim-co2-saved').textContent = `${(res.co2_saved_kg / 1000).toFixed(1)} t`;
+        return res;
+      } catch (err) {
+        console.error('Simulate error:', err);
+        return null;
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.opacity = '1';
+      setTimeout(() => { t.style.opacity = '0'; }, 2400);
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.classList.remove('active', 'text-charcoal', 'border-tangerine');
+          b.classList.add('text-charcoal/45', 'border-transparent');
+        });
+        btn.classList.add('active', 'text-charcoal', 'border-tangerine');
+        btn.classList.remove('text-charcoal/45', 'border-transparent');
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn').forEach((b) => {
+          b.classList.remove('active', 'bg-charcoal', 'text-white', 'font-semibold');
+          b.classList.add('text-charcoal/70');
+        });
+        btn.classList.add('active', 'bg-charcoal', 'text-white', 'font-semibold');
+        btn.classList.remove('text-charcoal/70');
+        const mode = btn.dataset.cam;
+        state.cutaway = (mode === 'cutaway' || mode === 'top');
+        sync3DScene();
+        if (CAM_PRESETS[mode]) flyCamera(CAM_PRESETS[mode].pos, CAM_PRESETS[mode].target);
+      });
+    });
+
+    document.getElementById('logo-reset-btn').addEventListener('click', () => {
+      flyCamera(CAM_PRESETS.overview.pos, CAM_PRESETS.overview.target);
+    });
+
+    document.querySelectorAll('.iso-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.iso-btn').forEach((b) => {
+          b.classList.remove('active', 'bg-charcoal', 'text-white');
+          b.classList.add('text-charcoal/70');
+        });
+        btn.classList.add('active', 'bg-charcoal', 'text-white');
+        btn.classList.remove('text-charcoal/70');
+        state.isolateFloor = btn.dataset.isolate;
+        if (state.isolateFloor !== 'all') {
+          state.activeFloor = Number(state.isolateFloor);
+          renderCADFloorPlan();
+        }
+        sync3DScene();
+      });
+    });
+
+    document.querySelectorAll('.mood-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mood-btn').forEach((b) => {
+          b.classList.remove('active', 'bg-tangerine', 'text-white', 'font-semibold');
+          b.classList.add('text-charcoal/70');
+        });
+        btn.classList.add('active', 'bg-tangerine', 'text-white', 'font-semibold');
+        btn.classList.remove('text-charcoal/70');
+        state.mood = btn.dataset.mood;
+        sync3DScene();
+      });
+    });
+
+    document.querySelectorAll('.weather-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.weather-btn').forEach((b) => {
+          b.classList.remove('active', 'bg-emerald-600', 'text-white', 'font-semibold');
+          b.classList.add('text-charcoal/70');
+        });
+        btn.classList.add('active', 'bg-emerald-600', 'text-white', 'font-semibold');
+        btn.classList.remove('text-charcoal/70');
+        state.weather = btn.dataset.weather;
+        updateAll();
+      });
+    });
+
+    document.getElementById('cables-btn').addEventListener('click', () => {
+      state.showCables = !state.showCables;
+      document.getElementById('cables-dot').className = `w-1.5 h-1.5 rounded-full ${state.showCables ? 'bg-tangerine' : 'bg-charcoal/25'}`;
+      sync3DScene();
+    });
+
+    document.getElementById('xray-btn').addEventListener('click', () => {
+      state.xrayWalls = !state.xrayWalls;
+      document.getElementById('xray-dot').className = `w-1.5 h-1.5 rounded-full ${state.xrayWalls ? 'bg-tangerine' : 'bg-charcoal/25'}`;
+      sync3DScene();
+    });
+
+    const timeScrubber = document.getElementById('time-scrubber');
+    timeScrubber.addEventListener('input', (e) => {
+      state.hour = Number(e.target.value);
+      updateAll();
+    });
+
+    document.querySelectorAll('.hour-jump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.hour = Number(btn.dataset.h);
+        timeScrubber.value = state.hour;
+        updateAll();
+      });
+    });
+
+    let playTimer = null;
+    document.getElementById('play-pause-btn').addEventListener('click', () => {
+      state.playing = !state.playing;
+      document.getElementById('play-icon').classList.toggle('hidden', state.playing);
+      document.getElementById('pause-icon').classList.toggle('hidden', !state.playing);
+      if (state.playing) {
+        playTimer = setInterval(() => {
+          state.hour = (state.hour + 1) % 24;
+          timeScrubber.value = state.hour;
+          updateAll();
+        }, 1200);
+      } else {
+        clearInterval(playTimer);
+      }
+    });
+
+    document.getElementById('prev-floor-btn').addEventListener('click', () => {
+      state.activeFloor = state.activeFloor === 1 ? 3 : state.activeFloor - 1;
+      const first = ROOM_TEMPLATES.find((r) => r.floor === state.activeFloor);
+      if (first) selectRoom(first.id, false);
+    });
+    document.getElementById('next-floor-btn').addEventListener('click', () => {
+      state.activeFloor = state.activeFloor === 3 ? 1 : state.activeFloor + 1;
+      const first = ROOM_TEMPLATES.find((r) => r.floor === state.activeFloor);
+      if (first) selectRoom(first.id, false);
+    });
+
+    function bindApplianceToggle(btnId, prop) {
+      document.getElementById(btnId).addEventListener('click', () => {
+        const r = state.rooms[state.selectedRoomId];
+        if (!r) return;
+        r.manualOverride = true;
+        r[prop] = !r[prop];
+        updateAll();
+      });
+    }
+    bindApplianceToggle('toggle-ac', 'acOn');
+    bindApplianceToggle('toggle-fans', 'fansOn');
+    bindApplianceToggle('toggle-lights', 'lightsOn');
+    bindApplianceToggle('toggle-plugs', 'plugsOn');
+
+    document.getElementById('sim-setpoint').addEventListener('input', (e) => {
+      state.simSetpointDelta = Number(e.target.value);
+      updateSimulatorMetrics();
+    });
+    document.getElementById('sim-solar').addEventListener('input', (e) => {
+      state.simSolarOffset = Number(e.target.value);
+      updateSimulatorMetrics();
+    });
+    document.getElementById('sim-hvac-standby').addEventListener('click', (e) => {
+      state.simHvacStandby = !state.simHvacStandby;
+      e.currentTarget.classList.toggle('on', state.simHvacStandby);
+      updateSimulatorMetrics();
+    });
+    document.getElementById('sim-lights-off').addEventListener('click', (e) => {
+      state.simLightsOff = !state.simLightsOff;
+      e.currentTarget.classList.toggle('on', state.simLightsOff);
+      updateSimulatorMetrics();
+    });
+
+    document.getElementById('apply-sim-btn').addEventListener('click', async () => {
+      Object.values(state.rooms).forEach((r) => {
+        r.setpoint = 23.5 + state.simSetpointDelta;
+        if (r.occ === 0 && r.type !== 'server' && r.type !== 'bms') {
+          if (state.simHvacStandby) r.acOn = false;
+          if (state.simLightsOff) r.lightsOn = false;
+          r.manualOverride = true;
+        }
+      });
+      await updateSimulatorMetrics(true);
+      updateAll();
+      showToast(`Saved & Applied +${state.simSetpointDelta}°C Setpoint & ${state.simSolarOffset}% Solar to SQLite`);
+    });
+
+    document.getElementById('bdg2-select').addEventListener('change', (e) => loadBDG2Chart(e.target.value));
+
+    const sidebarPanel = document.getElementById('sidebar-panel');
+    const openSidebarBtn = document.getElementById('open-sidebar-btn');
+
+    function handleResize() {
+      const w = viewportPanel.clientWidth;
+      const h = viewportPanel.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+
+    document.getElementById('close-sidebar-btn').addEventListener('click', () => {
+      sidebarPanel.classList.add('closed');
+      viewportPanel.classList.remove('lg:w-[64%]');
+      viewportPanel.classList.add('lg:w-full', 'h-full');
+      openSidebarBtn.classList.remove('hidden');
+      setTimeout(handleResize, 120);
+      setTimeout(handleResize, 480);
+    });
+
+    openSidebarBtn.addEventListener('click', () => {
+      sidebarPanel.classList.remove('closed');
+      viewportPanel.classList.remove('lg:w-full', 'h-full');
+      viewportPanel.classList.add('lg:w-[64%]');
+      openSidebarBtn.classList.add('hidden');
+      setTimeout(handleResize, 120);
+      setTimeout(handleResize, 480);
+    });
+
+    window.addEventListener('resize', handleResize);
+
+    // =========================================================================
+    // 12. 60 FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+      const totals = getCampusTotals();
+
+      // 1. Rooftop HVAC Chiller Fans
+      if (Object.values(state.rooms).some((r) => r.acOn)) {
+        rooftopFans.forEach((f) => { f.rotation.y += dt * 4.8; });
+      }
+
+      // 2. Room Ceiling Fans, AC Cool-Air Mist & Subtle Occupant Motion
+      Object.values(state.rooms).forEach((r) => {
+        const rm = roomMeshes[r.id];
+        if (!rm) return;
+        if (r.fansOn) {
+          rm.fans.forEach((fan) => { fan.rotation.y += dt * 5.6; });
+        }
+        if (r.acOn) {
+          rm.acParticles.forEach((pt) => {
+            const cycle = (elapsed * 1.15 + pt.userData.offset) % 1;
+            pt.position.z = -1.75 + cycle * 1.5;
+            pt.position.y = (FLOOR_H - 1.0) - cycle * 0.55;
+            pt.material.opacity = (1 - cycle) * 0.65;
+          });
+        }
+        rm.people.forEach((p) => {
+          if (p.visible) {
+            p.position.y = Math.sin(elapsed * 2.1 + p.userData.phase) * 0.022;
+          }
+        });
+      });
+
+      // 3. Animated 3D Electricity Power Particles with Glow Halos
+      if (state.showCables) {
+        const baseSpeed = 0.24 + (totals.totalKw / 135) * 0.45;
+        powerPaths.forEach((path) => {
+          let active = true;
+          let colorHex = 0x00e5ff;
+
+          if (path.roomId === 'SOLAR') {
+            active = totals.solarKw > 0.5;
+            colorHex = 0x10b981;
+          } else if (path.roomId === 'GRID') {
+            active = totals.gridKw > 0.5;
+            colorHex = 0x00e5ff;
+          } else if (path.roomId === 'RISER') {
+            active = totals.totalKw > 0.5;
+            colorHex = totals.anomalyCount > 0 ? 0xff3b5c : 0x00e5ff;
+          } else if (path.type === 'room') {
+            const r = state.rooms[path.roomId];
+            active = r && r.kw.total > 0.4;
+            colorHex = r && r.anomaly ? 0xff3b5c : 0x00e5ff;
+          }
+
+          path.tubeMat.color.setHex(colorHex);
+          path.tubeMat.opacity = active ? 0.5 : 0.1;
+
+          path.particles.forEach((p) => {
+            p.group.visible = active;
+            if (!active) return;
+            p.haloMat.color.setHex(colorHex);
+            p.t = (p.t + dt * baseSpeed) % 1;
+            path.curve.getPointAt(p.t, p.group.position);
+          });
+        });
+      }
+
+      // 4. Rain Streaks Animation
+      if (rainPoints.visible) {
+        const posArr = rainGeo.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          posArr[i * 3 + 1] -= dt * 19;
+          if (posArr[i * 3 + 1] < 0) posArr[i * 3 + 1] = 22;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 5. Smooth Camera Lerping
+      if (camAnim) {
+        camAnim.progress = Math.min(1, camAnim.progress + dt * 1.4);
+        const ease = 1 - Math.pow(1 - camAnim.progress, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (camAnim.progress >= 1) camAnim = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = async () => {
+      const urlBid = new URLSearchParams(window.location.search).get('building_id');
+      if (urlBid) state.buildingId = urlBid;
+      initCharts();
+      updateAll();
+      handleResize();
+      animate();
+      await loadOverview();
+      if (!BUILDINGS[state.buildingId]) state.buildingId = 'B004';
+      await Promise.all([
+        loadBuildingSeries(state.buildingId),
+        loadBDG2Chart(),
+        updateSimulatorMetrics(false),
+      ]);
+    };
+  </script>
+</body>
+</html>

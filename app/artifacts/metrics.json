@@ -1,0 +1,147 @@
+{
+  "primary_dataset": {
+    "rows": 9960,
+    "buildings": [
+      "B001",
+      "B002",
+      "B003",
+      "B004",
+      "B005"
+    ],
+    "date_range": "2026-01-08 00:00:00 to 2026-03-31 23:00:00",
+    "energy_forecasting": {
+      "Linear Regression": {
+        "mae": 4.594,
+        "rmse": 5.946,
+        "mape": 13.17,
+        "r2": 0.943
+      },
+      "Random Forest": {
+        "mae": 2.674,
+        "rmse": 3.703,
+        "mape": 5.9,
+        "r2": 0.9779
+      },
+      "Gradient Boosting": {
+        "mae": 2.611,
+        "rmse": 3.584,
+        "mape": 5.99,
+        "r2": 0.9793
+      }
+    },
+    "best_energy_model": "Gradient Boosting",
+    "occupancy_prediction": {
+      "mae": 6.223,
+      "rmse": 8.433,
+      "mape": 52.93,
+      "r2": 0.9445,
+      "baseline_last_week_mae": 7.985
+    },
+    "anomaly_detection": {
+      "residual_zscore_3sigma": {
+        "precision": 0.429,
+        "recall": 0.714,
+        "f1": 0.536,
+        "residual_std_kwh": 3.26
+      },
+      "isolation_forest": {
+        "precision": 0.13,
+        "recall": 0.143,
+        "f1": 0.136
+      },
+      "random_forest_classifier": {
+        "precision": 1.0,
+        "recall": 0.381,
+        "f1": 0.552
+      }
+    }
+  },
+  "bdg2_real_validation": {
+    "rows": 87730,
+    "buildings": [
+      "Robin_office_Gayle",
+      "Robin_office_Sammie",
+      "Eagle_office_Mable",
+      "Shrew_office_Kenneth",
+      "Lamb_office_Stefani"
+    ],
+    "date_range": "2016-01-01 00:00:00 to 2017-12-31 23:00:00",
+    "energy_forecasting": {
+      "Linear Regression": {
+        "mae": 2.565,
+        "rmse": 4.012,
+        "mape": 8.84,
+        "r2": 0.9858
+      },
+      "Random Forest": {
+        "mae": 1.621,
+        "rmse": 3.233,
+        "mape": 6.32,
+        "r2": 0.9908
+      },
+      "Gradient Boosting": {
+        "mae": 1.644,
+        "rmse": 3.129,
+        "mape": 6.34,
+        "r2": 0.9914
+      }
+    },
+    "best_energy_model": "Gradient Boosting"
+  },
+  "intelligence_score": {
+    "total_score": 89.8,
+    "breakdown": {
+      "energy_intensity": 18.2,
+      "hvac_occupancy_alignment": 24.4,
+      "anomaly_free_health": 22.2,
+      "lighting_standby_efficiency": 25.0
+    }
+  },
+  "building_scores": {
+    "B001": {
+      "total_score": 89.3,
+      "breakdown": {
+        "energy_intensity": 17.4,
+        "hvac_occupancy_alignment": 24.4,
+        "anomaly_free_health": 22.5,
+        "lighting_standby_efficiency": 25.0
+      }
+    },
+    "B002": {
+      "total_score": 90.5,
+      "breakdown": {
+        "energy_intensity": 18.9,
+        "hvac_occupancy_alignment": 24.5,
+        "anomaly_free_health": 22.1,
+        "lighting_standby_efficiency": 25.0
+      }
+    },
+    "B003": {
+      "total_score": 89.0,
+      "breakdown": {
+        "energy_intensity": 17.0,
+        "hvac_occupancy_alignment": 24.2,
+        "anomaly_free_health": 22.8,
+        "lighting_standby_efficiency": 25.0
+      }
+    },
+    "B004": {
+      "total_score": 90.9,
+      "breakdown": {
+        "energy_intensity": 19.4,
+        "hvac_occupancy_alignment": 24.4,
+        "anomaly_free_health": 22.1,
+        "lighting_standby_efficiency": 25.0
+      }
+    },
+    "B005": {
+      "total_score": 89.4,
+      "breakdown": {
+        "energy_intensity": 18.3,
+        "hvac_occupancy_alignment": 24.4,
+        "anomaly_free_health": 21.7,
+        "lighting_standby_efficiency": 25.0
+      }
+    }
+  }
+}

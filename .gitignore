@@ -1,0 +1,16 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment & Secrets
+.env
+*.log
+
+# Large raw datasets (exceed GitHub 100 MB file limit)
+archive_datasets/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

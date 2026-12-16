@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeedStorm — Smart Building Energy Optimization & 3D Power Supply Twin</title>
+
+  <!-- Google Fonts: Syne (Display), Plus Jakarta Sans (UI), JetBrains Mono (Telemetry) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Syne"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            cream: '#f5ece2',
+            sand: '#eadbc9',
+            sandDeep: '#e2cfba',
+            charcoal: '#161618',
+            tangerine: '#f46b1a',
+            tangerineBright: '#ff7a22',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: #efe5d8;
+      color: #161618;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Warm editorial cream-sand canvas gradient */
+    .hero-canvas-bg {
+      background:
+        radial-gradient(circle at 50% 48%, rgba(255, 138, 60, 0.22) 0%, rgba(255, 196, 145, 0.12) 28%, transparent 60%),
+        linear-gradient(135deg, #f6eee4 0%, #ebdcca 52%, #e1ceba 100%);
+    }
+
+    /* Frosted glassmorphism matching reference video */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 18px 42px -12px rgba(72, 46, 24, 0.12), 0 4px 12px rgba(72, 46, 24, 0.05);
+    }
+
+    .glass-card-strong {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 20px 44px -14px rgba(72, 46, 24, 0.14);
+    }
+
+    /* Massive split display headline */
+    .hero-word {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 0.84;
+      color: #161618;
+      user-select: none;
+    }
+
+    /* Pulsing status dots */
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+    .pulse-dot {
+      animation: softPulse 2s ease-in-out infinite;
+    }
+
+    /* Custom warm range slider */
+    input[type="range"].warm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #dfd1c0;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].warm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f46b1a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(244, 107, 26, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].warm-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* Subtle fade-slide transition for carousel content */
+    .slide-fade {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .slide-fade.updating {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    #hero-three-canvas {
+      cursor: grab;
+    }
+    #hero-three-canvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="selection:bg-tangerine selection:text-white">
+
+  <!-- ==================== HERO SECTION (EXACT REFERENCE VIDEO COMPOSITION) ==================== -->
+  <div class="p-0 sm:p-3 lg:p-5 bg-[#ece1d4]">
+    <section id="hero" class="hero-canvas-bg relative w-full min-h-[92vh] lg:min-h-[94vh] sm:rounded-[28px] overflow-hidden border border-white/60 shadow-[0_24px_70px_-20px_rgba(60,38,18,0.18)] flex flex-col justify-between">
+
+      <!-- FULL-HERO INTERACTIVE 3D CENTERPIECE CANVAS -->
+      <canvas id="hero-three-canvas" class="absolute inset-0 w-full h-full z-10"></canvas>
+
+      <!-- TOP NAVIGATION BAR -->
+      <header class="relative z-30 flex items-center justify-between px-5 sm:px-9 lg:px-12 pt-5 sm:pt-7">
+        <!-- Left Brand -->
+        <a href="#hero" class="flex items-center gap-2.5 group">
+          <div class="w-8 h-8 rounded-xl bg-charcoal text-white flex items-center justify-center shadow-md group-hover:bg-tangerine transition-colors">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span class="font-display font-extrabold text-xl tracking-tight text-charcoal">FeedStorm</span>
+            <span class="hidden sm:inline-block font-mono text-[10px] uppercase tracking-[0.16em] text-charcoal/55 font-semibold">ENERGY TWIN</span>
+          </div>
+        </a>
+
+        <!-- Right Nav Links + CTA Pill -->
+        <nav class="flex items-center gap-4 lg:gap-6">
+          <a href="#how-to-use" class="hidden md:inline-block text-xs lg:text-sm font-medium text-charcoal/75 hover:text-charcoal transition-colors">How to Use</a>
+          <a href="#saving-tips" class="hidden md:inline-block text-xs lg:text-sm font-medium text-charcoal/75 hover:text-charcoal transition-colors">Saving Tips</a>
+          <a href="#request-form" class="hidden md:inline-block text-xs lg:text-sm font-medium text-charcoal/75 hover:text-charcoal transition-colors">Request Tracking</a>
+          <a href="/twin" class="px-4 py-2 rounded-full border border-charcoal/20 bg-white/70 text-charcoal text-xs sm:text-sm font-semibold hover:bg-charcoal hover:text-white transition-all">
+            Open 3D Building
+          </a>
+          <div id="nav-auth-area" class="flex items-center gap-2">
+            <button id="open-auth-btn" class="px-5 py-2.5 rounded-full bg-charcoal text-white text-xs sm:text-sm font-semibold hover:bg-tangerine transition-all shadow-lg shadow-charcoal/15">
+              Sign In
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      <!-- MASSIVE SPLIT DISPLAY HEADLINE (BEHIND FOREGROUND GLASS CARDS, FLANKING 3D OBJECT) -->
+      <div class="pointer-events-none relative z-[5] flex items-start justify-between gap-4 px-5 sm:px-9 lg:px-12 pt-4 sm:pt-6">
+        <h1 class="hero-word text-[clamp(2.3rem,6.8vw,6.8rem)] shrink-0">
+          POWER
+        </h1>
+        <div class="text-right shrink-0">
+          <div class="hero-word text-[clamp(2.3rem,6.8vw,6.8rem)]">YOUR</div>
+          <div class="hero-word text-[clamp(2.3rem,6.8vw,6.8rem)] mt-1">GRID</div>
+        </div>
+      </div>
+
+      <!-- FLOATING GLASSMORPHIC WIDGETS LAYER -->
+      <div class="relative z-20 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 px-5 sm:px-9 lg:px-12 py-4 items-center pointer-events-none">
+
+        <!-- LEFT COLUMN: "How It Works" + Floating Alert/Task Pill Card -->
+        <div class="lg:col-span-5 flex flex-col items-start gap-4 pointer-events-auto">
+          <!-- 1. Mid-Left "How It Works" Card -->
+          <button id="open-modal-btn" class="glass-card rounded-2xl p-2.5 pr-5 flex items-center gap-3.5 text-left hover:scale-[1.02] transition-transform group max-w-[300px]">
+            <!-- Stylized Mini 3D Smart Building Preview + Play Icon -->
+            <div class="relative w-14 h-14 rounded-xl bg-gradient-to-br from-[#232328] to-[#3a281d] flex items-center justify-center overflow-hidden shrink-0 shadow-inner">
+              <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+                <rect x="6" y="12" width="12" height="18" rx="2" fill="#f5ece2" opacity="0.9"/>
+                <rect x="20" y="7" width="10" height="23" rx="2" fill="#f46b1a" opacity="0.95"/>
+                <line x1="9" y1="16" x2="15" y2="16" stroke="#161618" stroke-width="1.5"/>
+                <line x1="9" y1="21" x2="15" y2="21" stroke="#161618" stroke-width="1.5"/>
+                <line x1="23" y1="12" x2="27" y2="12" stroke="#fff" stroke-width="1.5"/>
+                <line x1="23" y1="17" x2="27" y2="17" stroke="#fff" stroke-width="1.5"/>
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/10 transition-colors">
+                <div class="w-6 h-6 rounded-full bg-white/95 text-charcoal flex items-center justify-center shadow">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+                </div>
+              </div>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-charcoal leading-tight">Quick Start Guide</div>
+              <div class="text-[11px] text-charcoal/65 leading-snug mt-0.5">See how to check &amp; save electricity in 4 easy steps.</div>
+            </div>
+          </button>
+
+          <!-- 2. Center-Left Floating Task/Alert Pill Card (Synced to Carousel) -->
+          <div id="hero-pill-card" class="glass-card rounded-2xl p-3 sm:p-3.5 space-y-2.5 w-full max-w-[390px] slide-fade">
+            <!-- Row 1 -->
+            <div class="flex items-center justify-between gap-2 bg-white/70 rounded-xl px-3 py-2 border border-white/80 text-xs">
+              <span id="pill-r1-title" class="font-semibold text-charcoal truncate">Main Building AC</span>
+              <span id="pill-r1-badge" class="px-2.5 py-0.5 rounded-full bg-tangerine text-white font-semibold text-[11px] shrink-0">High</span>
+              <span id="pill-r1-meta1" class="text-charcoal/70 font-mono text-[11px] shrink-0">78 Units/hr</span>
+              <span id="pill-r1-meta2" class="text-charcoal/50 font-mono text-[11px] shrink-0 hidden sm:inline">45 People</span>
+            </div>
+            <!-- Row 2 -->
+            <div class="flex items-center justify-between gap-2 bg-white/70 rounded-xl px-3 py-2 border border-white/80 text-xs">
+              <span id="pill-r2-title" class="font-semibold text-charcoal truncate">Floor 2 Lights</span>
+              <span id="pill-r2-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-charcoal font-semibold text-[11px] shrink-0">Save</span>
+              <span id="pill-r2-meta1" class="text-charcoal/70 font-mono text-[11px] shrink-0">Auto-Dim</span>
+              <span id="pill-r2-meta2" class="text-charcoal/50 font-mono text-[11px] shrink-0 hidden sm:inline">Empty Room</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CENTER SPACER FOR 3D SCULPTURE -->
+        <div class="hidden lg:block lg:col-span-2"></div>
+
+        <!-- RIGHT COLUMN: Floating "Live Power Summary" Card -->
+        <div class="lg:col-span-5 flex justify-start lg:justify-end pointer-events-auto">
+          <div id="hero-stats-card" class="glass-card rounded-[22px] p-4 sm:p-5 w-full max-w-[440px] slide-fade">
+            <div class="flex items-center justify-between mb-3.5">
+              <div>
+                <h3 id="stats-card-title" class="text-base font-bold text-charcoal leading-tight">Live Power Summary</h3>
+                <p id="stats-card-sub" class="text-[11px] text-charcoal/60 mt-0.5">Track usage, spot waste &amp; lower bills</p>
+              </div>
+              <a href="#saving-tips" title="See Power Saving Tips" class="w-9 h-9 rounded-xl bg-white/85 hover:bg-charcoal hover:text-white text-charcoal flex items-center justify-center border border-white transition-colors shadow-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="7" y1="17" x2="17" y2="7"></line>
+                  <polyline points="7 7 17 7 17 17"></polyline>
+                </svg>
+              </a>
+            </div>
+
+            <!-- Two Crisp White Inner Cards Side-by-Side -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Inner Card Left -->
+              <div class="bg-white/95 rounded-2xl p-3.5 border border-white shadow-sm flex flex-col justify-between min-h-[118px]">
+                <div>
+                  <div class="font-mono text-[9.5px] uppercase tracking-wider text-charcoal/45 font-semibold">5 BUILDINGS MONITORED</div>
+                  <div class="text-sm font-bold text-charcoal mt-1">Smart Bill Forecast</div>
+                  <div class="text-xs text-charcoal/65 mt-0.5">Predicts hourly power needs</div>
+                </div>
+                <div class="flex items-center justify-between pt-2.5 mt-2 border-t border-charcoal/5">
+                  <span id="hero-r2-syn" class="font-mono text-[11px] font-semibold text-charcoal/80">98% Accurate</span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-sky-500 pulse-dot"></span>
+                </div>
+              </div>
+
+              <!-- Inner Card Right -->
+              <div class="bg-white/95 rounded-2xl p-3.5 border border-white shadow-sm flex flex-col justify-between min-h-[118px]">
+                <div>
+                  <div class="font-mono text-[9.5px] uppercase tracking-wider text-charcoal/45 font-semibold">EFFICIENCY CHECK</div>
+                  <div class="text-sm font-bold text-charcoal mt-1">Building Health Score</div>
+                  <div id="hero-score-sub" class="text-xs text-charcoal/65 mt-0.5">89.8 / 100 Health Rating</div>
+                </div>
+                <div class="flex items-center justify-between pt-2.5 mt-2 border-t border-charcoal/5">
+                  <span id="hero-r2-bdg2" class="font-mono text-[11px] font-semibold text-emerald-700">Verified Real</span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-tangerine pulse-dot"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM BAR: CAROUSEL COPY + CONTROLS (LEFT) & MICRO-CAPTION (RIGHT) -->
+      <div class="relative z-20 flex flex-col sm:flex-row sm:items-end justify-between gap-6 px-5 sm:px-9 lg:px-12 pb-6 sm:pb-8 pt-2">
+        <!-- Bottom-Left Carousel Copy & Controls -->
+        <div class="max-w-[360px]">
+          <div id="carousel-copy" class="slide-fade">
+            <h2 id="carousel-title" class="text-lg sm:text-xl font-bold text-charcoal tracking-tight">Stop Paying for Wasted Power</h2>
+            <p id="carousel-desc" class="text-xs sm:text-[13px] text-charcoal/65 leading-relaxed mt-1.5">
+              See which rooms leave ACs and lights running when nobody is inside, and cut your monthly ₹ electricity bill.
+            </p>
+          </div>
+
+          <!-- Circular Arrow Buttons + 4 Pagination Dots -->
+          <div class="flex items-center gap-3 mt-4">
+            <button id="slide-prev" aria-label="Previous slide" class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-charcoal hover:bg-charcoal hover:text-white transition-colors">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+
+            <div id="carousel-dots" class="flex items-center gap-1.5 px-1">
+              <button data-slide="0" class="dot-btn h-1.5 w-6 rounded-full bg-tangerine transition-all"></button>
+              <button data-slide="1" class="dot-btn h-1.5 w-1.5 rounded-full bg-charcoal/25 hover:bg-charcoal/50 transition-all"></button>
+              <button data-slide="2" class="dot-btn h-1.5 w-1.5 rounded-full bg-charcoal/25 hover:bg-charcoal/50 transition-all"></button>
+              <button data-slide="3" class="dot-btn h-1.5 w-1.5 rounded-full bg-charcoal/25 hover:bg-charcoal/50 transition-all"></button>
+            </div>
+
+            <button id="slide-next" aria-label="Next slide" class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-charcoal hover:bg-charcoal hover:text-white transition-colors">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Micro-Caption -->
+        <div class="sm:text-right font-mono text-[10px] uppercase tracking-[0.16em] text-charcoal/55 leading-relaxed">
+          <div>SIMPLE ENERGY MONITORING &amp; 3D BUILDING GUIDE</div>
+          <div>BUILT TO SAVE ELECTRICITY &amp; CUT BILLS</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 1. METRICS RIBBON (PLAIN ENGLISH) ==================== -->
+  <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-6">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div class="glass-card-strong rounded-2xl p-4 sm:p-5">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Hours Tracked</div>
+        <div class="font-sans font-extrabold tracking-tight tabular-nums text-2xl sm:text-[28px] text-charcoal mt-1"><span id="rib-rows">9,960</span> <span class="text-sm font-semibold text-tangerine">hrs</span></div>
+        <div class="text-[11px] text-charcoal/60 mt-0.5">Across 5 Office Buildings</div>
+      </div>
+      <div class="glass-card-strong rounded-2xl p-4 sm:p-5">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Real Meter Testing</div>
+        <div class="font-sans font-extrabold tracking-tight tabular-nums text-2xl sm:text-[28px] text-charcoal mt-1">87,730 <span class="text-sm font-semibold text-tangerine">hrs</span></div>
+        <div class="text-[11px] text-charcoal/60 mt-0.5">Checked on Real Offices</div>
+      </div>
+      <div class="glass-card-strong rounded-2xl p-4 sm:p-5">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Total Power Bill</div>
+        <div class="font-sans font-extrabold tracking-tight tabular-nums text-2xl sm:text-[28px] text-charcoal mt-1" id="rib-cost">₹43.19<span class="text-sm font-semibold text-tangerine">L</span></div>
+        <div class="text-[11px] text-charcoal/60 mt-0.5" id="rib-cost-sub">At ₹8 per unit (kWh)</div>
+      </div>
+      <div class="glass-card-strong rounded-2xl p-4 sm:p-5">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Building Health Score</div>
+        <div class="font-sans font-extrabold tracking-tight tabular-nums text-2xl sm:text-[28px] text-charcoal mt-1"><span id="rib-score">89.8</span> <span class="text-sm font-semibold text-tangerine">/100</span></div>
+        <div class="text-[11px] text-charcoal/60 mt-0.5">How Efficiently Power Is Used</div>
+      </div>
+      <div class="glass-card-strong rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1">
+        <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Waste Alerts Found</div>
+        <div class="font-sans font-extrabold tracking-tight tabular-nums text-2xl sm:text-[28px] text-charcoal mt-1"><span id="rib-anom">141</span> <span class="text-sm font-semibold text-tangerine">alerts</span></div>
+        <div class="text-[11px] text-charcoal/60 mt-0.5">Forgotten AC, Plugs &amp; Lights</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. HOW TO USE & WHAT'S INSIDE FEEDSTORM ==================== -->
+  <section id="how-to-use" class="max-w-7xl mx-auto px-5 sm:px-8 py-14">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-9">
+      <div>
+        <span class="font-mono text-xs uppercase tracking-[0.18em] text-tangerine font-semibold">USER GUIDE · NO TECHNICAL KNOWLEDGE NEEDED</span>
+        <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-charcoal tracking-tight mt-1">How to Use FeedStorm</h2>
+      </div>
+      <p class="text-sm text-charcoal/65 max-w-md leading-relaxed">
+        Everything inside this website is built to help everyday building owners, staff, and families understand where electricity goes and how to save money.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Step 01 -->
+      <div class="glass-card-strong rounded-3xl p-6 hover:-translate-y-1 transition-transform">
+        <div class="flex items-center justify-between mb-5">
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-tangerine/15 text-tangerine">STEP 1</span>
+          <span class="font-mono text-[10px] text-charcoal/45">3D BUILDING VIEW</span>
+        </div>
+        <h3 class="text-lg font-bold text-charcoal">Inspect Any Room in 3D</h3>
+        <p class="text-xs text-charcoal/65 leading-relaxed mt-2">
+          Click <strong>Open 3D Building</strong> to see every floor and room. Click a room to turn its AC, fans, lights, or computers on/off and watch power usage change live.
+        </p>
+      </div>
+
+      <!-- Step 02 -->
+      <div class="glass-card-strong rounded-3xl p-6 hover:-translate-y-1 transition-transform">
+        <div class="flex items-center justify-between mb-5">
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-tangerine/15 text-tangerine">STEP 2</span>
+          <span class="font-mono text-[10px] text-charcoal/45">24-HOUR CLOCK</span>
+        </div>
+        <h3 class="text-lg font-bold text-charcoal">Spot Empty-Room Waste</h3>
+        <p class="text-xs text-charcoal/65 leading-relaxed mt-2">
+          Slide the <strong>Time Bar</strong> from morning to midnight. Rooms glowing <strong>Red</strong> show wasted electricity—like ACs or lights left on after everyone goes home.
+        </p>
+      </div>
+
+      <!-- Step 03 -->
+      <div class="glass-card-strong rounded-3xl p-6 hover:-translate-y-1 transition-transform">
+        <div class="flex items-center justify-between mb-5">
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-tangerine/15 text-tangerine">STEP 3</span>
+          <span class="font-mono text-[10px] text-charcoal/45">BILL CALCULATOR</span>
+        </div>
+        <h3 class="text-lg font-bold text-charcoal">Check Savings in ₹ Rupees</h3>
+        <p class="text-xs text-charcoal/65 leading-relaxed mt-2">
+          Use the <strong>Savings Calculator</strong> below to test setting AC 1–2°C higher, adding solar panels, or auto-switching off empty rooms before spending a single rupee.
+        </p>
+      </div>
+
+      <!-- Step 04 -->
+      <div class="glass-card-strong rounded-3xl p-6 hover:-translate-y-1 transition-transform">
+        <div class="flex items-center justify-between mb-5">
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-tangerine/15 text-tangerine">STEP 4</span>
+          <span class="font-mono text-[10px] text-charcoal/45">TRACK YOUR SITE</span>
+        </div>
+        <h3 class="text-lg font-bold text-charcoal">Add Your Own Building</h3>
+        <p class="text-xs text-charcoal/65 leading-relaxed mt-2">
+          Want to track your own office, school, or home? Fill out the <strong>Request Tracking</strong> form below, or Sign In to upload your electricity meter sheet (CSV).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. POWER SAVING GUIDELINES & BUILDING HEALTH SCORE ==================== -->
+  <section id="saving-tips" class="max-w-7xl mx-auto px-5 sm:px-8 py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LEFT: Practical Power Usage & Savings Guidelines -->
+      <div class="lg:col-span-7 glass-card-strong rounded-[28px] p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div>
+              <span class="font-mono text-[11px] uppercase tracking-[0.16em] text-tangerine font-semibold">PRACTICAL GUIDELINES FOR EVERYONE</span>
+              <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-charcoal mt-0.5">How to Save Power &amp; Cut Waste</h3>
+            </div>
+            <div class="inline-flex rounded-full bg-[#e6d8c7] p-1 self-start">
+              <button id="btn-ds-primary" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-white transition-all">5 Golden Rules</button>
+              <button id="btn-ds-bdg2" class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-charcoal/70 hover:text-charcoal transition-all">Where Power Goes</button>
+            </div>
+          </div>
+
+          <div id="benchmark-bars" class="space-y-3.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-charcoal/10 flex flex-wrap items-center justify-between gap-2 text-xs text-charcoal/65">
+          <span id="forecast-accuracy-note">Smart forecasts checked at 98%+ accuracy on real meters</span>
+          <a href="#simulator" class="font-mono font-semibold text-tangerine hover:underline">Try these in the Bill Calculator ↓</a>
+        </div>
+      </div>
+
+      <!-- RIGHT: Building Health Score (89.8 / 100) -->
+      <div class="lg:col-span-5 glass-card-strong rounded-[28px] p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between mb-6">
+            <div>
+              <span class="font-mono text-[11px] uppercase tracking-[0.16em] text-tangerine font-semibold">SIMPLE 100-POINT CHECKUP</span>
+              <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-charcoal mt-0.5">Building Health Score</h3>
+            </div>
+            <div class="text-right">
+              <div id="intel-score-main" class="font-sans font-extrabold text-3xl text-charcoal leading-none tabular-nums">89.8</div>
+              <div class="font-mono text-[10px] text-charcoal/50">OUT OF 100</div>
+            </div>
+          </div>
+
+          <!-- 4 Pillar Meters in Plain Words -->
+          <div id="intel-pillars-wrap" class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span>Power Used for Building Size</span>
+                <span class="font-mono text-charcoal/75">18.2 / 25</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-[#e6d8c7] overflow-hidden">
+                <div class="h-full rounded-full bg-charcoal" style="width: 72.8%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span>AC Switched Off in Empty Rooms</span>
+                <span class="font-mono text-charcoal/75">24.4 / 25</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-[#e6d8c7] overflow-hidden">
+                <div class="h-full rounded-full bg-tangerine" style="width: 97.6%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span>Fewer Sudden Power Spikes</span>
+                <span class="font-mono text-charcoal/75">22.2 / 25</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-[#e6d8c7] overflow-hidden">
+                <div class="h-full rounded-full bg-amber-500" style="width: 88.8%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span>Lights Switched Off When Empty</span>
+                <span class="font-mono text-charcoal/75">25.0 / 25</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-[#e6d8c7] overflow-hidden">
+                <div class="h-full rounded-full bg-emerald-600" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Building Pills -->
+        <div class="mt-6 pt-4 border-t border-charcoal/10">
+          <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50 mb-2.5">Sample Building Scores</div>
+          <div id="per-bldg-pills" class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-white/90 border border-charcoal/10 font-mono text-[11px] font-semibold">B001: 89.3</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/90 border border-charcoal/10 font-mono text-[11px] font-semibold">B002: 90.5</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/90 border border-charcoal/10 font-mono text-[11px] font-semibold">B003: 89.0</span>
+            <span class="px-2.5 py-1 rounded-full bg-tangerine text-white font-mono text-[11px] font-semibold">B004: 90.9</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/90 border border-charcoal/10 font-mono text-[11px] font-semibold">B005: 89.4</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ==================== 4. ELECTRICITY BILL SAVINGS CALCULATOR ==================== -->
+  <section id="simulator" class="max-w-7xl mx-auto px-5 sm:px-8 py-12">
+    <div class="glass-card-strong rounded-[32px] p-6 sm:p-10">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-[0.18em] text-tangerine font-semibold">TEST YOUR SAVINGS BEFORE MAKING CHANGES</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-charcoal tracking-tight mt-1">Electricity Bill Savings Calculator</h2>
+        </div>
+        <div id="sim-baseline" class="font-mono text-xs text-charcoal/60 md:text-right shrink-0">Current Total: 539,864 units · ₹43,18,911 (@ ₹8/unit)</div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Controls -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Setpoint Slider -->
+          <div>
+            <div class="flex justify-between text-sm font-semibold mb-2">
+              <span>Set AC Temperature Higher By</span>
+              <span id="sim-sp-val" class="font-mono text-tangerine">+1.5°C</span>
+            </div>
+            <input id="sim-sp" type="range" min="0" max="3.0" step="0.5" value="1.5" class="warm-slider w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-charcoal/45 mt-1">
+              <span>No Change</span><span>+1.5°C (Comfortable)</span><span>+3.0°C</span>
+            </div>
+          </div>
+
+          <!-- Solar Offset Slider -->
+          <div>
+            <div class="flex justify-between text-sm font-semibold mb-2">
+              <span>Power Covered by Rooftop Solar</span>
+              <span id="sim-sol-val" class="font-mono text-tangerine">20%</span>
+            </div>
+            <input id="sim-sol" type="range" min="0" max="40" step="5" value="20" class="warm-slider w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-charcoal/45 mt-1">
+              <span>0% (Grid Only)</span><span>20% Solar</span><span>40% Solar</span>
+            </div>
+          </div>
+
+          <!-- Checkboxes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white/80 border border-white cursor-pointer hover:border-tangerine/40 transition-colors">
+              <input id="sim-hvac" type="checkbox" checked class="w-4 h-4 accent-[#f46b1a] rounded" />
+              <div>
+                <div class="text-xs font-bold text-charcoal">Turn Down Empty-Room AC</div>
+                <div class="font-mono text-[10px] text-charcoal/50">Saves cooling when 0 people</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-white/80 border border-white cursor-pointer hover:border-tangerine/40 transition-colors">
+              <input id="sim-light" type="checkbox" checked class="w-4 h-4 accent-[#f46b1a] rounded" />
+              <div>
+                <div class="text-xs font-bold text-charcoal">Switch Off Empty Lights</div>
+                <div class="font-mono text-[10px] text-charcoal/50">Cuts lights in empty rooms</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Outputs -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-white p-5 border border-charcoal/5 shadow-sm min-w-0">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Units Saved</div>
+            <div id="out-kwh" class="font-sans font-extrabold tracking-tight tabular-nums text-2xl xl:text-[26px] text-charcoal mt-2 truncate">127,248</div>
+            <div id="out-pct" class="font-mono text-xs font-semibold text-tangerine mt-1">units (23.6%)</div>
+          </div>
+
+          <div class="rounded-2xl bg-white p-5 border border-charcoal/5 shadow-sm min-w-0">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-charcoal/50">Money Saved</div>
+            <div id="out-inr" class="font-sans font-extrabold tracking-tight tabular-nums text-2xl xl:text-[26px] text-charcoal mt-2 truncate">₹10,17,986</div>
+            <div class="font-mono text-xs text-charcoal/55 mt-1">@ ₹8 / unit</div>
+          </div>
+
+          <div class="rounded-2xl bg-charcoal text-white p-5 shadow-lg min-w-0">
+            <div class="font-mono text-[10px] uppercase tracking-wider text-white/55">Pollution Cut</div>
+            <div id="out-co2" class="font-sans font-extrabold tracking-tight tabular-nums text-2xl xl:text-[26px] text-tangerineBright mt-2 truncate">91,110</div>
+            <div class="font-mono text-xs text-white/65 mt-1">kg CO₂ avoided</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. SIGNED-IN WORKSPACE & ADMIN REQUESTS (WARM EDITORIAL THEME) ==================== -->
+  <section id="workspace" class="hidden max-w-7xl mx-auto px-5 sm:px-8 py-8">
+    <div class="glass-card-strong rounded-[32px] p-6 sm:p-9 space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-[0.18em] text-tangerine font-semibold">YOUR ACCOUNT WORKSPACE</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-charcoal tracking-tight mt-1">Your Buildings, Meter Upload &amp; Requests</h2>
+        </div>
+        <a href="/api/sample-csv" class="px-4 py-2 rounded-full bg-white/90 border border-charcoal/15 text-xs font-mono font-semibold text-charcoal hover:bg-charcoal hover:text-white transition-all">
+          ↓ Download Sample File
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Upload Building CSV -->
+        <div class="lg:col-span-5 bg-white/85 rounded-2xl p-5 border border-white space-y-4">
+          <div>
+            <h3 class="text-lg font-bold text-charcoal">Upload Building Meter File (CSV)</h3>
+            <p class="text-xs text-charcoal/65 mt-1">Needs 48+ hourly rows with <code class="font-mono text-tangerine">timestamp</code> &amp; <code class="font-mono text-tangerine">kwh</code> (units). Checks your meter file for waste &amp; builds your 3D view.</p>
+          </div>
+          <form id="upload-form" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block space-y-1">
+                <span class="font-mono text-[10px] text-charcoal/55">BUILDING NAME</span>
+                <input id="up-name" type="text" required placeholder="e.g. Tech Park Block A" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3 py-2 text-charcoal outline-none focus:border-tangerine" />
+              </label>
+              <label class="block space-y-1">
+                <span class="font-mono text-[10px] text-charcoal/55">TYPE</span>
+                <select id="up-type" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3 py-2 text-charcoal outline-none focus:border-tangerine">
+                  <option>Office</option><option>Campus</option><option>Hospital</option><option>Factory</option><option>Retail</option><option>Home</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="block space-y-1">
+                <span class="font-mono text-[10px] text-charcoal/55">AREA (M²)</span>
+                <input id="up-area" type="number" value="1500" min="50" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3 py-2 text-charcoal outline-none focus:border-tangerine" />
+              </label>
+              <label class="block space-y-1">
+                <span class="font-mono text-[10px] text-charcoal/55">TARIFF (₹)</span>
+                <input id="up-tariff" type="number" value="8" step="0.5" min="1" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3 py-2 text-charcoal outline-none focus:border-tangerine" />
+              </label>
+              <label class="flex items-center gap-2 pt-5 cursor-pointer font-semibold text-charcoal">
+                <input id="up-solar" type="checkbox" checked class="w-4 h-4 accent-[#f46b1a]" /> Has Solar
+              </label>
+            </div>
+            <label class="block space-y-1">
+              <span class="font-mono text-[10px] text-charcoal/55">CSV FILE</span>
+              <input id="up-file" type="file" accept=".csv" required class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3 py-2 text-charcoal file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-charcoal file:text-white file:text-xs file:font-semibold" />
+            </label>
+            <button id="upload-btn" type="submit" class="w-full py-2.5 rounded-full bg-tangerine hover:bg-tangerineBright text-white font-semibold text-xs transition-all shadow-md shadow-tangerine/25">
+              Check My Meter &amp; Open 3D View
+            </button>
+          </form>
+          <div id="upload-result" class="hidden rounded-xl border border-emerald-600/30 bg-emerald-50 p-3 text-xs text-charcoal space-y-1"></div>
+        </div>
+
+        <!-- Tracked Buildings Grid -->
+        <div class="lg:col-span-7 bg-white/85 rounded-2xl p-5 border border-white space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-bold text-charcoal">Your Buildings Ready in 3D</h3>
+            <span class="font-mono text-[10px] text-charcoal/50">Click to open in 3D</span>
+          </div>
+          <div id="workspace-buildings" class="grid sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Requests / Admin Table -->
+      <div class="bg-white/85 rounded-2xl p-5 border border-white space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 id="requests-heading" class="text-lg font-bold text-charcoal">Your Energy Tracking Requests</h3>
+            <p class="text-xs text-charcoal/60">Saved safely in your account.</p>
+          </div>
+          <span id="admin-badge" class="hidden font-mono text-[10px] px-3 py-1 rounded-full bg-tangerine text-white font-semibold">ADMIN · ALL REQUESTS</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-mono text-xs">
+            <thead>
+              <tr class="text-charcoal/50 border-b border-charcoal/10">
+                <th class="py-2 pr-3">ORG / BUILDING</th>
+                <th class="py-2 pr-3">CONTACT</th>
+                <th class="py-2 pr-3">TYPE · AREA</th>
+                <th class="py-2 pr-3">BILL · SOLAR</th>
+                <th class="py-2 pr-3">GOALS</th>
+                <th class="py-2">STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="requests-tbody" class="divide-y divide-charcoal/10 text-charcoal/85"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. REQUEST ENERGY TRACKING INTAKE FORM ==================== -->
+  <section id="request-form" class="max-w-7xl mx-auto px-5 sm:px-8 py-12">
+    <div class="glass-card-strong rounded-[32px] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-5 space-y-4">
+        <span class="font-mono text-xs uppercase tracking-[0.18em] text-tangerine font-semibold">START TRACKING YOUR BUILDING</span>
+        <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-charcoal tracking-tight leading-tight">
+          Want to Track Your Electricity &amp; Solar Supply?
+        </h2>
+        <p class="text-sm text-charcoal/65 leading-relaxed">
+          Whether you run an office, college, hospital, shop, or home—tell us what you want to monitor. We save your details safely, and you can sign in anytime to upload your meter readings.
+        </p>
+        <ul class="space-y-2 text-xs text-charcoal/80 pt-1">
+          <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-tangerine/15 text-tangerine flex items-center justify-center font-bold">✓</span> Daily &amp; hourly electricity bill predictions</li>
+          <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-tangerine/15 text-tangerine flex items-center justify-center font-bold">✓</span> Solar panel vs. grid electricity balance</li>
+          <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-tangerine/15 text-tangerine flex items-center justify-center font-bold">✓</span> Instant alerts when AC or lights are left on</li>
+          <li class="flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-tangerine/15 text-tangerine flex items-center justify-center font-bold">✓</span> Free sign-in with Google, GitHub, or Email</li>
+        </ul>
+      </div>
+
+      <form id="intake-form" class="lg:col-span-7 bg-white/90 rounded-2xl p-6 border border-white space-y-4 text-xs shadow-sm">
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">ORGANIZATION / BUILDING *</span>
+            <input id="req-org" type="text" required placeholder="e.g. GreenTech Campus Block B" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+          </label>
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">YOUR NAME *</span>
+            <input id="req-name" type="text" required placeholder="e.g. Devadatta" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+          </label>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">CONTACT EMAIL *</span>
+            <input id="req-email" type="email" required placeholder="you@organization.com" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+          </label>
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">BUILDING TYPE</span>
+            <select id="req-type" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine">
+              <option>Office</option><option>College / Campus</option><option>Hospital</option><option>Factory / Industrial</option><option>Retail / Mall</option><option>Smart Home</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid sm:grid-cols-3 gap-4">
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">FLOOR AREA (M²)</span>
+            <input id="req-area" type="number" value="1800" min="20" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+          </label>
+          <label class="block space-y-1">
+            <span class="font-mono text-[10px] text-charcoal/55">MONTHLY BILL (₹ INR)</span>
+            <input id="req-bill" type="number" value="120000" min="0" class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+          </label>
+          <label class="flex items-center gap-2.5 pt-6 cursor-pointer font-semibold text-charcoal">
+            <input id="req-solar" type="checkbox" class="w-4 h-4 accent-[#f46b1a]" /> Has Solar Panels
+          </label>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="font-mono text-[10px] text-charcoal/55 block">WHAT DO YOU WANT TO TRACK?</span>
+          <div class="flex flex-wrap gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f8f3ec] border border-charcoal/10 cursor-pointer font-medium">
+              <input type="checkbox" name="goal" value="Energy Consumption" checked class="accent-[#f46b1a]" /> Energy Consumption
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f8f3ec] border border-charcoal/10 cursor-pointer font-medium">
+              <input type="checkbox" name="goal" value="Solar & Grid Supply" checked class="accent-[#f46b1a]" /> Solar &amp; Grid Supply
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f8f3ec] border border-charcoal/10 cursor-pointer font-medium">
+              <input type="checkbox" name="goal" value="HVAC Savings" class="accent-[#f46b1a]" /> HVAC Savings
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f8f3ec] border border-charcoal/10 cursor-pointer font-medium">
+              <input type="checkbox" name="goal" value="Anomaly Alerts" checked class="accent-[#f46b1a]" /> Anomaly Alerts
+            </label>
+          </div>
+        </div>
+
+        <label class="block space-y-1">
+          <span class="font-mono text-[10px] text-charcoal/55">NOTES / METER SETUP</span>
+          <textarea id="req-notes" rows="2" placeholder="Tell us about your sub-meters, AC setup, or energy goals..." class="w-full bg-[#f8f3ec] border border-charcoal/15 rounded-xl px-3.5 py-2 text-charcoal outline-none focus:border-tangerine"></textarea>
+        </label>
+
+        <button type="submit" class="w-full py-3 rounded-full bg-charcoal hover:bg-tangerine text-white font-semibold text-sm transition-all shadow-lg shadow-charcoal/15">
+          Submit Energy Tracking Request
+        </button>
+        <div id="intake-status" class="hidden rounded-xl p-3 text-xs"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== 7. LAUNCH 3D TWIN CTA BANNER & FOOTER ==================== -->
+  <section id="launch-cta" class="max-w-7xl mx-auto px-5 sm:px-8 pt-6 pb-16">
+    <div class="relative rounded-[32px] bg-charcoal text-white p-8 sm:p-12 lg:p-16 overflow-hidden shadow-2xl">
+      <!-- Warm Orange Ambient Glow -->
+      <div class="pointer-events-none absolute -right-24 -top-24 w-96 h-96 rounded-full bg-tangerine/30 blur-[90px]"></div>
+      <div class="pointer-events-none absolute -left-20 -bottom-24 w-72 h-72 rounded-full bg-amber-500/15 blur-[80px]"></div>
+
+      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+        <div class="max-w-xl">
+          <span class="font-mono text-xs uppercase tracking-[0.18em] text-tangerineBright font-semibold">INTERACTIVE 3D BUILDING VIEW</span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl tracking-tight mt-2 leading-tight">
+            Step Inside the Live 3D Building &amp; Power Map
+          </h2>
+          <p class="text-sm text-white/65 mt-3 leading-relaxed">
+            Walk through all 12 rooms across 3 floors, check live people count &amp; spinning fans, switch off ACs or lights, and see solar + grid power flowing in real time.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <a href="/twin" class="px-7 py-3.5 rounded-full bg-tangerine hover:bg-tangerineBright text-white font-semibold text-sm transition-all shadow-lg shadow-tangerine/30">
+            Open 3D Building →
+          </a>
+          <button id="open-modal-btn-2" class="px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/15 transition-all">
+            Quick Guide
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Footer -->
+    <footer class="mt-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-charcoal/55 px-2">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-extrabold text-sm text-charcoal">FeedStorm</span>
+        <span>· Smart Building Energy Savings &amp; 3D Power Guide</span>
+      </div>
+      <div class="flex items-center gap-5 font-medium">
+        <a href="#how-to-use" class="hover:text-charcoal transition-colors">How to Use</a>
+        <a href="#saving-tips" class="hover:text-charcoal transition-colors">Saving Tips</a>
+        <a href="#simulator" class="hover:text-charcoal transition-colors">Bill Calculator</a>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ==================== OAUTH & ACCOUNT LOGIN MODAL (WARM EDITORIAL THEME) ==================== -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-charcoal/55 backdrop-blur-sm">
+    <div class="bg-[#f7efe6] border border-white rounded-[28px] max-w-md w-full p-6 sm:p-8 shadow-2xl relative space-y-5">
+      <button id="close-auth-btn" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-charcoal/10 hover:bg-charcoal hover:text-white flex items-center justify-center text-charcoal transition-colors">&times;</button>
+      <div>
+        <span class="font-mono text-[11px] uppercase tracking-[0.16em] text-tangerine font-semibold">FREE OAUTH &amp; WORKSPACE</span>
+        <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-charcoal mt-1">Sign In to FeedStorm</h3>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-oauth-github" class="py-2.5 px-3 rounded-xl bg-white/90 border border-charcoal/15 hover:border-tangerine text-xs font-semibold text-charcoal transition">GitHub OAuth</button>
+        <button id="btn-oauth-google" class="py-2.5 px-3 rounded-xl bg-white/90 border border-charcoal/15 hover:border-tangerine text-xs font-semibold text-charcoal transition">Google OAuth</button>
+      </div>
+      <div id="oauth-hint" class="hidden text-[11px] font-mono text-charcoal bg-amber-100 border border-amber-400/50 rounded-xl p-2.5"></div>
+
+      <div class="flex items-center gap-3 text-[10px] font-mono text-charcoal/40">
+        <div class="flex-1 h-px bg-charcoal/15"></div>OR EMAIL / DEMO<div class="flex-1 h-px bg-charcoal/15"></div>
+      </div>
+
+      <div class="flex gap-3 text-xs font-mono">
+        <button id="mode-login" class="text-tangerine font-bold">Sign In</button>
+        <span class="text-charcoal/30">·</span>
+        <button id="mode-register" class="text-charcoal/55 hover:text-charcoal font-semibold">Create Account</button>
+      </div>
+
+      <form id="auth-form" class="space-y-3 text-xs">
+        <input id="auth-name" type="text" placeholder="Full Name" class="hidden w-full bg-white/90 border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+        <input id="auth-email" type="email" required placeholder="Email Address" class="w-full bg-white/90 border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+        <input id="auth-pass" type="password" required minlength="4" placeholder="Password (min 4 chars)" class="w-full bg-white/90 border border-charcoal/15 rounded-xl px-3.5 py-2.5 text-charcoal outline-none focus:border-tangerine" />
+        <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-full bg-charcoal hover:bg-tangerine text-white font-semibold text-sm transition-all">Sign In</button>
+        <div id="auth-err" class="hidden text-red-600 text-[11px] font-mono"></div>
+      </form>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-charcoal/10">
+        <button id="demo-user-btn" class="py-2 rounded-full bg-white/90 border border-charcoal/15 hover:border-tangerine font-mono text-[11px] font-semibold text-charcoal">1-Click Demo User</button>
+        <button id="demo-admin-btn" class="py-2 rounded-full bg-tangerine/15 border border-tangerine/40 hover:bg-tangerine hover:text-white font-mono text-[11px] font-semibold text-tangerine transition">1-Click Demo Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== "QUICK GUIDE" MODAL (PLAIN ENGLISH) ==================== -->
+  <div id="arch-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-charcoal/55 backdrop-blur-sm">
+    <div class="bg-[#f7efe6] border border-white rounded-[28px] max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative">
+      <button id="close-modal-btn" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-charcoal/10 hover:bg-charcoal hover:text-white flex items-center justify-center text-charcoal transition-colors">
+        &times;
+      </button>
+      <span class="font-mono text-[11px] uppercase tracking-[0.16em] text-tangerine font-semibold">FEEDSTORM QUICK GUIDE</span>
+      <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-charcoal mt-1">What’s Inside &amp; How to Save Electricity</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-5">
+        <div class="bg-white/85 rounded-2xl p-4 border border-white">
+          <div class="font-mono text-xs font-bold text-tangerine">01 · 3D Building Map</div>
+          <p class="text-xs text-charcoal/70 mt-1">Click any room to turn AC, fans, or lights on/off and see how many people are inside.</p>
+        </div>
+        <div class="bg-white/85 rounded-2xl p-4 border border-white">
+          <div class="font-mono text-xs font-bold text-tangerine">02 · Waste Alerts</div>
+          <p class="text-xs text-charcoal/70 mt-1">Red rooms warn you when ACs or lights stay ON in empty rooms or draw sudden extra power.</p>
+        </div>
+        <div class="bg-white/85 rounded-2xl p-4 border border-white">
+          <div class="font-mono text-xs font-bold text-tangerine">03 · Bill Calculator</div>
+          <p class="text-xs text-charcoal/70 mt-1">Test setting AC 1–2°C higher or adding rooftop solar to see exact ₹ Rupee savings.</p>
+        </div>
+        <div class="bg-white/85 rounded-2xl p-4 border border-white">
+          <div class="font-mono text-xs font-bold text-tangerine">04 · Upload Your Meter</div>
+          <p class="text-xs text-charcoal/70 mt-1">Sign in to upload your building’s hourly meter file or request setup help from our team.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPTS ==================== -->
+  <script>
+    // =========================================================================
+    // 1. HERO CAROUSEL DATA (4 SLIDES SYNCED TO PILL CARD, COPY & 3D ANGLE)
+    // =========================================================================
+    const HERO_SLIDES = [
+      {
+        title: 'Stop Paying for Wasted Power',
+        desc: 'See which rooms leave ACs and lights running when nobody is inside, and cut your monthly ₹ electricity bill.',
+        statsTitle: 'Live Power Summary',
+        statsSub: 'Track usage, spot waste & lower bills',
+        r1: ['Main Building AC', 'High', 'bg-tangerine text-white', '78 Units/hr', '45 People'],
+        r2: ['Floor 2 Lights', 'Save', 'bg-amber-400/90 text-charcoal', 'Auto-Dim', 'Empty Room'],
+        targetRotY: 0.4,
+        targetRotX: 0.2,
+      },
+      {
+        title: 'Walk Through Any Room in 3D',
+        desc: 'Inspect all 12 rooms, watch ceiling fans & ACs, and see solar + grid electricity flowing live.',
+        statsTitle: 'Live 3D Building Map',
+        statsSub: 'Click any room to switch AC & lights on/off',
+        r1: ['Rooftop Solar', 'Active', 'bg-tangerine text-white', 'Free Sunlight', 'Daytime'],
+        r2: ['Room Controls', 'Live', 'bg-amber-400/90 text-charcoal', 'AC · Fans · LED', '12 Rooms'],
+        targetRotY: 1.6,
+        targetRotX: -0.15,
+      },
+      {
+        title: 'Catch Wasted AC & Lights Early',
+        desc: 'Red alerts immediately warn you when a room uses extra electricity or stays on after closing time.',
+        statsTitle: 'Waste & Fault Alerts',
+        statsSub: '141 wasted hours spotted automatically',
+        r1: ['AC Overworking', 'Alert', 'bg-tangerine text-white', 'Check Filter', 'High Draw'],
+        r2: ['Lights Left On', 'Save', 'bg-amber-400/90 text-charcoal', 'Night Waste', 'Switch Off'],
+        targetRotY: 2.8,
+        targetRotX: 0.25,
+      },
+      {
+        title: 'Check ₹ Savings Before Acting',
+        desc: 'Slide the AC temperature or solar calculator to see exact monthly Rupee savings before changing settings.',
+        statsTitle: 'Example Savings',
+        statsSub: 'Cut up to 23.6% off your electricity bill',
+        r1: ['AC +1.5°C Higher', '23.6%', 'bg-tangerine text-white', '1.27L Units', 'Saved'],
+        r2: ['Money Saved', 'Verified', 'bg-amber-400/90 text-charcoal', '₹10.18L', 'Lower Bill'],
+        targetRotY: 4.1,
+        targetRotX: -0.2,
+      },
+    ];
+
+    let currentSlide = 0;
+    let targetAngleOffsetY = HERO_SLIDES[0].targetRotY;
+    let targetAngleOffsetX = HERO_SLIDES[0].targetRotX;
+
+    function applySlide(idx) {
+      currentSlide = (idx + HERO_SLIDES.length) % HERO_SLIDES.length;
+      const s = HERO_SLIDES[currentSlide];
+      const fadeEls = [
+        document.getElementById('hero-pill-card'),
+        document.getElementById('carousel-copy'),
+      ];
+      fadeEls.forEach((el) => el.classList.add('updating'));
+
+      setTimeout(() => {
+        document.getElementById('carousel-title').textContent = s.title;
+        document.getElementById('carousel-desc').textContent = s.desc;
+        document.getElementById('stats-card-title').textContent = s.statsTitle;
+        document.getElementById('stats-card-sub').textContent = s.statsSub;
+
+        document.getElementById('pill-r1-title').textContent = s.r1[0];
+        const b1 = document.getElementById('pill-r1-badge');
+        b1.textContent = s.r1[1];
+        b1.className = `px-2.5 py-0.5 rounded-full font-semibold text-[11px] shrink-0 ${s.r1[2]}`;
+        document.getElementById('pill-r1-meta1').textContent = s.r1[3];
+        document.getElementById('pill-r1-meta2').textContent = s.r1[4];
+
+        document.getElementById('pill-r2-title').textContent = s.r2[0];
+        const b2 = document.getElementById('pill-r2-badge');
+        b2.textContent = s.r2[1];
+        b2.className = `px-2.5 py-0.5 rounded-full font-semibold text-[11px] shrink-0 ${s.r2[2]}`;
+        document.getElementById('pill-r2-meta1').textContent = s.r2[3];
+        document.getElementById('pill-r2-meta2').textContent = s.r2[4];
+
+        document.querySelectorAll('.dot-btn').forEach((d, i) => {
+          if (i === currentSlide) {
+            d.className = 'dot-btn h-1.5 w-6 rounded-full bg-tangerine transition-all';
+          } else {
+            d.className = 'dot-btn h-1.5 w-1.5 rounded-full bg-charcoal/25 hover:bg-charcoal/50 transition-all';
+          }
+        });
+
+        targetAngleOffsetY = s.targetRotY;
+        targetAngleOffsetX = s.targetRotX;
+        fadeEls.forEach((el) => el.classList.remove('updating'));
+      }, 170);
+    }
+
+    document.getElementById('slide-prev').addEventListener('click', () => applySlide(currentSlide - 1));
+    document.getElementById('slide-next').addEventListener('click', () => applySlide(currentSlide + 1));
+    document.querySelectorAll('.dot-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applySlide(Number(btn.dataset.slide)));
+    });
+
+    let heroHovered = false;
+    document.getElementById('hero').addEventListener('mouseenter', () => { heroHovered = true; });
+    document.getElementById('hero').addEventListener('mouseleave', () => { heroHovered = false; });
+    setInterval(() => {
+      if (!heroHovered) applySlide(currentSlide + 1);
+    }, 5500);
+
+    // =========================================================================
+    // 2. THREE.JS SCULPTURAL ROTATING 3D ENERGY CENTERPIECE
+    // =========================================================================
+    const threeCanvas = document.getElementById('hero-three-canvas');
+    const heroSection = document.getElementById('hero');
+
+    const renderer = new THREE.WebGLRenderer({ canvas: threeCanvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(heroSection.clientWidth, heroSection.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, heroSection.clientWidth / heroSection.clientHeight, 0.1, 100);
+    camera.position.set(0, 0.2, 9.2);
+
+    // Warm Editorial Studio Lighting
+    const ambLight = new THREE.AmbientLight(0xfff4e6, 0.95);
+    scene.add(ambLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    keyLight.position.set(5, 8, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xff7a22, 1.35);
+    rimLight.position.set(-6, -3, -4);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.PointLight(0xffedd5, 0.75, 20);
+    fillLight.position.set(-4, 4, 6);
+    scene.add(fillLight);
+
+    // Master Sculpture Group
+    const emblemGroup = new THREE.Group();
+    scene.add(emblemGroup);
+
+    // Build Rounded Architectural Energy Bolt Shape
+    const boltShape = new THREE.Shape();
+    boltShape.moveTo(0.25, 2.35);
+    boltShape.lineTo(-1.55, 0.08);
+    boltShape.lineTo(-0.22, 0.08);
+    boltShape.lineTo(-0.68, -2.35);
+    boltShape.lineTo(1.55, -0.05);
+    boltShape.lineTo(0.22, -0.05);
+    boltShape.closePath();
+
+    // Extruded Rich Satin Tangerine-Orange Outer Rim / Bevel
+    const outerGeo = new THREE.ExtrudeGeometry(boltShape, {
+      depth: 0.78,
+      bevelEnabled: true,
+      bevelSegments: 12,
+      steps: 2,
+      bevelSize: 0.32,
+      bevelThickness: 0.34,
+    });
+    outerGeo.center();
+
+    const matTangerine = new THREE.MeshPhysicalMaterial({
+      color: 0xf46b1a,
+      roughness: 0.36,
+      metalness: 0.08,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.28,
+    });
+    const outerMesh = new THREE.Mesh(outerGeo, matTangerine);
+    emblemGroup.add(outerMesh);
+
+    // Soft Ceramic-Matte Cream-White Inner Face (Front & Back Sculpted Core)
+    const innerGeo = new THREE.ExtrudeGeometry(boltShape, {
+      depth: 1.06,
+      bevelEnabled: true,
+      bevelSegments: 10,
+      steps: 1,
+      bevelSize: 0.16,
+      bevelThickness: 0.22,
+    });
+    innerGeo.center();
+    innerGeo.scale(0.84, 0.87, 1.02);
+
+    const matCeramic = new THREE.MeshPhysicalMaterial({
+      color: 0xfbf5ee,
+      roughness: 0.52,
+      metalness: 0.02,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.4,
+    });
+    const innerMesh = new THREE.Mesh(innerGeo, matCeramic);
+    emblemGroup.add(innerMesh);
+
+    // Subtle Orbiting Luminous Solar (Amber) & Grid (Cyan) Power Particles
+    const orbitGroup = new THREE.Group();
+    emblemGroup.add(orbitGroup);
+
+    const orbitParticles = [];
+    for (let i = 0; i < 16; i++) {
+      const isSolar = i % 2 === 0;
+      const pMat = new THREE.MeshBasicMaterial({
+        color: isSolar ? 0xff9233 : 0x0ea5e9,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const pMesh = new THREE.Mesh(new THREE.SphereGeometry(isSolar ? 0.07 : 0.055, 10, 10), pMat);
+      orbitGroup.add(pMesh);
+      orbitParticles.push({
+        mesh: pMesh,
+        radius: 2.3 + (i % 4) * 0.32,
+        speed: 0.45 + (i % 3) * 0.18,
+        angle: (i / 16) * Math.PI * 2,
+        yAmp: 0.65 + (i % 3) * 0.35,
+      });
+    }
+
+    // Mouse Parallax & Drag-to-Spin Interactivity
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    let dragRotY = 0, dragRotX = 0;
+    let mouseNormX = 0, mouseNormY = 0;
+
+    threeCanvas.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      const rect = heroSection.getBoundingClientRect();
+      mouseNormX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      mouseNormY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      if (isDragging) {
+        dragRotY += (e.clientX - prevX) * 0.008;
+        dragRotX += (e.clientY - prevY) * 0.008;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      }
+    });
+
+    function resizeThree() {
+      const w = heroSection.clientWidth;
+      const h = heroSection.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+    window.addEventListener('resize', resizeThree);
+
+    const clock = new THREE.Clock();
+    let smoothOffsetY = 0, smoothOffsetX = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Smoothly interpolate toward active slide angle
+      smoothOffsetY += (targetAngleOffsetY - smoothOffsetY) * 0.04;
+      smoothOffsetX += (targetAngleOffsetX - smoothOffsetX) * 0.04;
+
+      // Calm hypnotic tumble matching reference video + subtle parallax
+      emblemGroup.rotation.y = t * 0.38 + smoothOffsetY + dragRotY + mouseNormX * 0.25;
+      emblemGroup.rotation.x = Math.sin(t * 0.55) * 0.22 + smoothOffsetX + dragRotX + mouseNormY * 0.18;
+      emblemGroup.rotation.z = Math.cos(t * 0.42) * 0.14;
+      emblemGroup.position.y = Math.sin(t * 1.1) * 0.16;
+
+      // Orbiting power particles
+      orbitParticles.forEach((p) => {
+        const a = p.angle + t * p.speed;
+        p.mesh.position.set(
+          Math.cos(a) * p.radius,
+          Math.sin(a * 1.4) * p.yAmp,
+          Math.sin(a) * p.radius * 0.65
+        );
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 3. PRACTICAL POWER SAVING GUIDELINES & LOAD BREAKDOWN
+    // =========================================================================
+    const SAVING_GUIDES = {
+      primary: [
+        { name: 'Keep AC at 24°C–25°C', tag: 'SAVE 5–10%', tip: 'Every 1°C warmer saves ~5–6% on AC electricity without feeling hot.', pct: 92, barColor: 'bg-tangerine' },
+        { name: 'Turn Off Empty Room AC & Lights', tag: 'ZERO WASTE', tip: 'Never cool or light empty rooms after office hours or during lunch.', pct: 98, barColor: 'bg-charcoal' },
+        { name: 'Shut Down Computers at Night', tag: 'DOUBLE SAVE', tip: 'Unplugged/off PCs stop night drain and make less heat for the AC.', pct: 85, barColor: 'bg-emerald-600' },
+        { name: 'Use Midday Solar for Afternoon AC', tag: 'SOLAR MATCH', tip: 'Afternoon sun (12–4 PM) matches peak AC hours and cuts grid bills.', pct: 88, barColor: 'bg-tangerine' },
+        { name: 'Fix Red Power-Spike Alerts Early', tag: 'PREVENT FAULT', tip: 'Sudden power jumps often mean dirty AC filters or stuck equipment.', pct: 80, barColor: 'bg-amber-500' },
+      ],
+      bdg2: [
+        { name: 'Air Conditioning (AC & Cooling)', tag: '~48% OF BILL', tip: 'Biggest power user—pumps indoor heat outside. Keep doors shut & set 24°C.', pct: 48, barColor: 'bg-tangerine' },
+        { name: 'Computers, Plugs & Servers', tag: '~44% OF BILL', tip: 'Machines warm up the room while running, making the AC work harder too.', pct: 44, barColor: 'bg-charcoal' },
+        { name: 'Ceiling Lights & Fans', tag: '~8% OF BILL', tip: 'Smallest share, but easy money wasted if left switched ON overnight.', pct: 18, barColor: 'bg-emerald-600' },
+      ],
+    };
+
+    function renderBenchmarks(key) {
+      const container = document.getElementById('benchmark-bars');
+      container.innerHTML = SAVING_GUIDES[key].map((g) => `
+        <div class="bg-white/80 rounded-2xl p-4 border border-white">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="text-sm font-bold text-charcoal">${g.name}</span>
+            <span class="font-mono text-[10px] px-2.5 py-0.5 rounded-full ${g.tag.includes('SAVE') || g.tag.includes('48%') ? 'bg-tangerine text-white' : 'bg-charcoal/10 text-charcoal'} font-semibold">${g.tag}</span>
+          </div>
+          <p class="text-xs text-charcoal/70 leading-relaxed mb-2">${g.tip}</p>
+          <div class="h-1.5 rounded-full bg-[#e6d8c7] overflow-hidden">
+            <div class="h-full rounded-full ${g.barColor} transition-all duration-500" style="width: ${g.pct}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-ds-primary').addEventListener('click', (e) => {
+      e.target.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-white transition-all';
+      document.getElementById('btn-ds-bdg2').className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-charcoal/70 hover:text-charcoal transition-all';
+      renderBenchmarks('primary');
+    });
+
+    document.getElementById('btn-ds-bdg2').addEventListener('click', (e) => {
+      e.target.className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-white transition-all';
+      document.getElementById('btn-ds-primary').className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold text-charcoal/70 hover:text-charcoal transition-all';
+      renderBenchmarks('bdg2');
+    });
+
+    // =========================================================================
+    // 4. LIVE WHAT-IF SIMULATOR (FASTAPI + SQLITE BACKEND)
+    // =========================================================================
+    async function fetchJSON(url, opts) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Request failed');
+      return data;
+    }
+
+    async function updateSimulator() {
+      const sp = Number(document.getElementById('sim-sp').value);
+      const sol = Number(document.getElementById('sim-sol').value);
+      const hvacStandby = document.getElementById('sim-hvac').checked;
+      const lightsOff = document.getElementById('sim-light').checked;
+
+      document.getElementById('sim-sp-val').textContent = `+${sp.toFixed(1)}°C`;
+      document.getElementById('sim-sol-val').textContent = `${sol}%`;
+
+      try {
+        const res = await fetchJSON('/api/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            building_id: 'ALL',
+            setpoint_delta_c: sp,
+            solar_offset_pct: sol,
+            empty_hvac_standby: hvacStandby,
+            empty_lighting_off: lightsOff,
+            save: false,
+          }),
+        });
+        document.getElementById('out-kwh').textContent = Math.round(res.kwh_saved).toLocaleString('en-IN');
+        document.getElementById('out-pct').textContent = `units (${res.pct_reduction}%)`;
+        document.getElementById('out-inr').textContent = `₹${Math.round(res.cost_saved_inr).toLocaleString('en-IN')}`;
+        document.getElementById('out-co2').textContent = Math.round(res.co2_saved_kg).toLocaleString('en-IN');
+      } catch (_) {}
+    }
+
+    ['sim-sp', 'sim-sol', 'sim-hvac', 'sim-light'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updateSimulator);
+      document.getElementById(id).addEventListener('change', updateSimulator);
+    });
+
+    // =========================================================================
+    // 5. OAUTH, SESSION, TRACKING INTAKE & CSV UPLOAD WORKSPACE
+    // =========================================================================
+    let currentUser = null;
+    let oauthCfg = { github_configured: false, google_configured: false };
+    let authMode = 'login';
+
+    const authModal = document.getElementById('auth-modal');
+    function openAuthModal() { authModal.classList.remove('hidden'); authModal.classList.add('flex'); }
+    function closeAuthModal() { authModal.classList.add('hidden'); authModal.classList.remove('flex'); }
+
+    document.getElementById('open-auth-btn').addEventListener('click', openAuthModal);
+    document.getElementById('close-auth-btn').addEventListener('click', closeAuthModal);
+    authModal.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
+
+    document.getElementById('mode-login').addEventListener('click', () => {
+      authMode = 'login';
+      document.getElementById('mode-login').className = 'text-tangerine font-bold';
+      document.getElementById('mode-register').className = 'text-charcoal/55 hover:text-charcoal font-semibold';
+      document.getElementById('auth-name').classList.add('hidden');
+      document.getElementById('auth-submit-btn').textContent = 'Sign In';
+    });
+    document.getElementById('mode-register').addEventListener('click', () => {
+      authMode = 'register';
+      document.getElementById('mode-register').className = 'text-tangerine font-bold';
+      document.getElementById('mode-login').className = 'text-charcoal/55 hover:text-charcoal font-semibold';
+      document.getElementById('auth-name').classList.remove('hidden');
+      document.getElementById('auth-submit-btn').textContent = 'Create Account';
+    });
+
+    document.getElementById('btn-oauth-github').addEventListener('click', () => {
+      if (oauthCfg.github_configured) {
+        window.location.href = '/auth/github';
+      } else {
+        const h = document.getElementById('oauth-hint');
+        h.classList.remove('hidden');
+        h.textContent = 'GitHub OAuth is ready—add free GITHUB_CLIENT_ID & GITHUB_CLIENT_SECRET to .env, or use 1-Click Demo below.';
+      }
+    });
+    document.getElementById('btn-oauth-google').addEventListener('click', () => {
+      if (oauthCfg.google_configured) {
+        window.location.href = '/auth/google';
+      } else {
+        const h = document.getElementById('oauth-hint');
+        h.classList.remove('hidden');
+        h.textContent = 'Google OAuth is ready—add free GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET to .env, or use 1-Click Demo below.';
+      }
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('auth-err');
+      errEl.classList.add('hidden');
+      try {
+        const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const body = authMode === 'register'
+          ? { name: document.getElementById('auth-name').value || 'User', email: document.getElementById('auth-email').value, password: document.getElementById('auth-pass').value }
+          : { email: document.getElementById('auth-email').value, password: document.getElementById('auth-pass').value };
+        await fetchJSON(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        closeAuthModal();
+        await refreshSession();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    async function demoLogin(role) {
+      await fetchJSON('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) });
+      closeAuthModal();
+      await refreshSession();
+    }
+    document.getElementById('demo-user-btn').addEventListener('click', () => demoLogin('user'));
+    document.getElementById('demo-admin-btn').addEventListener('click', () => demoLogin('admin'));
+
+    document.getElementById('intake-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const goals = Array.from(document.querySelectorAll('input[name="goal"]:checked')).map((el) => el.value);
+      const statusEl = document.getElementById('intake-status');
+      try {
+        const res = await fetchJSON('/api/requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            org_name: document.getElementById('req-org').value,
+            contact_name: document.getElementById('req-name').value,
+            email: document.getElementById('req-email').value,
+            building_type: document.getElementById('req-type').value,
+            area_sqm: Number(document.getElementById('req-area').value),
+            monthly_bill_inr: Number(document.getElementById('req-bill').value),
+            has_solar: document.getElementById('req-solar').checked,
+            goals: goals.length ? goals : ['Energy Consumption'],
+            notes: document.getElementById('req-notes').value,
+          }),
+        });
+        statusEl.className = 'rounded-xl p-3 text-xs bg-emerald-50 border border-emerald-600/30 text-emerald-800 font-medium';
+        statusEl.textContent = `Request #${res.id} received! Sign in anytime to track its status or upload your building's meter file.`;
+        statusEl.classList.remove('hidden');
+        e.target.reset();
+        if (currentUser) await loadWorkspace();
+      } catch (err) {
+        statusEl.className = 'rounded-xl p-3 text-xs bg-red-50 border border-red-400 text-red-700';
+        statusEl.textContent = err.message;
+        statusEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('upload-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('upload-btn');
+      const resBox = document.getElementById('upload-result');
+      btn.disabled = true;
+      btn.textContent = 'Checking Your Meter Data...';
+      try {
+        const fd = new FormData();
+        fd.append('building_name', document.getElementById('up-name').value);
+        fd.append('building_type', document.getElementById('up-type').value);
+        fd.append('area_sqm', document.getElementById('up-area').value);
+        fd.append('tariff_inr', document.getElementById('up-tariff').value);
+        fd.append('has_solar', document.getElementById('up-solar').checked);
+        fd.append('file', document.getElementById('up-file').files[0]);
+
+        const res = await fetch('/api/buildings/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+        resBox.classList.remove('hidden');
+        const accPct = Math.max(0, Math.min(99.9, +(data.metrics.r2 * 100).toFixed(1)));
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-800">Ready: ${data.name} (${data.rows_processed} hours checked)</div>
+          <div class="font-mono text-charcoal/80">Accuracy: ${accPct}% · Avg diff: ±${data.metrics.mae} units · Health Score: ${data.intelligence_score}/100</div>
+          <a href="/twin?building_id=${data.building_id}" class="inline-block mt-1 font-mono font-semibold text-tangerine underline">Open ${data.name} in 3D View →</a>
+        `;
+        await loadWorkspace();
+      } catch (err) {
+        resBox.classList.remove('hidden');
+        resBox.className = 'rounded-xl border border-red-400 bg-red-50 p-3 text-xs text-red-700';
+        resBox.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Check My Meter & Open 3D View';
+      }
+    });
+
+    async function loadOverviewData() {
+      try {
+        const ov = await fetchJSON('/api/overview');
+        const m = ov.metrics;
+        const syn = m.primary_dataset.energy_forecasting;
+        const bdg = m.bdg2_real_validation.energy_forecasting;
+        const ls = ov.load_split;
+
+        if (ls) {
+          SAVING_GUIDES.bdg2[0].tag = `~${Math.round(ls.hvac_pct)}% OF BILL`;
+          SAVING_GUIDES.bdg2[0].pct = Math.round(ls.hvac_pct);
+          SAVING_GUIDES.bdg2[1].tag = `~${Math.round(ls.plug_pct)}% OF BILL`;
+          SAVING_GUIDES.bdg2[1].pct = Math.round(ls.plug_pct);
+          SAVING_GUIDES.bdg2[2].tag = `~${Math.round(ls.lighting_pct)}% OF BILL`;
+          SAVING_GUIDES.bdg2[2].pct = Math.max(12, Math.round(ls.lighting_pct));
+        }
+        renderBenchmarks('primary');
+
+        const synAcc = (syn['Gradient Boosting'].r2 * 100).toFixed(1);
+        const bdgAcc = (bdg['Gradient Boosting'].r2 * 100).toFixed(1);
+        document.getElementById('hero-r2-syn').textContent = `${synAcc}% Accurate`;
+        document.getElementById('hero-r2-bdg2').textContent = `${bdgAcc}% Real Check`;
+        document.getElementById('hero-score-sub').textContent = `${m.intelligence_score.total_score} / 100 Health Rating`;
+        document.getElementById('forecast-accuracy-note').textContent = `Smart forecasts tested at ${synAcc}% accuracy (${bdgAcc}% on real buildings)`;
+
+        document.getElementById('rib-rows').textContent = m.primary_dataset.rows.toLocaleString('en-IN');
+        document.getElementById('rib-cost').innerHTML = `₹${(ov.kpis.total_cost_inr / 100000).toFixed(2)}<span class="text-sm font-semibold text-tangerine">L</span>`;
+        document.getElementById('rib-cost-sub').textContent = `₹${ov.kpis.total_cost_inr.toLocaleString('en-IN')} (@ ₹8/unit)`;
+        document.getElementById('sim-baseline').textContent = `Current Total: ${Math.round(ov.kpis.total_kwh).toLocaleString('en-IN')} units · ₹${Math.round(ov.kpis.total_cost_inr).toLocaleString('en-IN')} (@ ₹8/unit)`;
+        document.getElementById('rib-score').textContent = m.intelligence_score.total_score;
+        document.getElementById('rib-anom').textContent = ov.kpis.total_anomalies;
+        document.getElementById('intel-score-main').textContent = m.intelligence_score.total_score;
+      } catch (_) {
+        renderBenchmarks('primary');
+      }
+    }
+
+    async function loadWorkspace() {
+      const [ov, reqData] = await Promise.all([fetchJSON('/api/overview'), fetchJSON('/api/requests')]);
+      document.getElementById('workspace-buildings').innerHTML = ov.buildings.map((b) => `
+        <a href="/twin?building_id=${b.building_id}" class="block rounded-2xl border ${b.is_custom ? 'border-tangerine bg-orange-50/70' : 'border-charcoal/10 bg-[#f8f3ec]'} p-3.5 hover:border-tangerine transition">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold ${b.is_custom ? 'text-tangerine' : 'text-charcoal'}">${b.building_id} ${b.is_custom ? '· CUSTOM' : ''}</span>
+            <span class="font-mono text-[11px] font-semibold text-tangerine">${b.score}/100</span>
+          </div>
+          <div class="font-bold text-sm text-charcoal mt-1 truncate">${b.name}</div>
+          <div class="font-mono text-[10px] text-charcoal/60 mt-1">${b.building_type} · ${b.area_sqm} m² · Avg ${b.avg_kwh} kW</div>
+        </a>
+      `).join('');
+
+      document.getElementById('admin-badge').classList.toggle('hidden', !reqData.is_admin);
+      document.getElementById('requests-heading').textContent = reqData.is_admin ? 'All Energy Tracking Requests (Admin)' : 'Your Energy Tracking Requests';
+      const tbody = document.getElementById('requests-tbody');
+      tbody.innerHTML = reqData.requests.length ? reqData.requests.map((r) => `
+        <tr>
+          <td class="py-2.5 pr-3"><strong class="text-charcoal">${r.org_name}</strong></td>
+          <td class="py-2.5 pr-3">${r.contact_name}<div class="text-[10px] text-charcoal/50">${r.email}</div></td>
+          <td class="py-2.5 pr-3">${r.building_type} · ${r.area_sqm} m²</td>
+          <td class="py-2.5 pr-3">₹${Number(r.monthly_bill_inr).toLocaleString()} · ${r.has_solar ? 'Solar' : 'Grid'}</td>
+          <td class="py-2.5 pr-3 text-[10px] text-charcoal/70">${(r.goals || []).join(', ')}</td>
+          <td class="py-2.5">
+            ${reqData.is_admin ? `
+              <select data-req-id="${r.id}" class="req-status-sel bg-[#f8f3ec] border border-charcoal/20 rounded-lg px-2 py-1 text-[10px] text-charcoal font-semibold">
+                <option value="pending" ${r.status==='pending'?'selected':''}>pending</option>
+                <option value="reviewed" ${r.status==='reviewed'?'selected':''}>reviewed</option>
+                <option value="active" ${r.status==='active'?'selected':''}>active</option>
+              </select>
+            ` : `<span class="px-2.5 py-0.5 rounded-full bg-tangerine/15 text-tangerine text-[10px] font-semibold">${r.status}</span>`}
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="6" class="py-4 text-charcoal/50">No tracking requests submitted yet. Use the form below!</td></tr>`;
+
+      document.querySelectorAll('.req-status-sel').forEach((sel) => {
+        sel.addEventListener('change', async (e) => {
+          await fetchJSON(`/api/requests/${e.target.dataset.reqId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: e.target.value }),
+          });
+        });
+      });
+    }
+
+    async function refreshSession() {
+      const data = await fetchJSON('/api/auth/me');
+      oauthCfg = data.oauth;
+      currentUser = data.user;
+      const nav = document.getElementById('nav-auth-area');
+      const ws = document.getElementById('workspace');
+
+      if (currentUser) {
+        nav.innerHTML = `
+          <a href="#workspace" class="text-xs font-mono font-semibold text-charcoal px-2.5 py-1 rounded-full bg-white/75 border border-white">${currentUser.name} <span class="text-tangerine">(${currentUser.provider})</span></a>
+          <button id="logout-btn" class="text-xs font-semibold px-3.5 py-2 rounded-full bg-charcoal text-white hover:bg-tangerine transition">Sign Out</button>
+        `;
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+          await fetchJSON('/api/auth/logout', { method: 'POST' });
+          await refreshSession();
+        });
+        ws.classList.remove('hidden');
+        await loadWorkspace();
+      } else {
+        nav.innerHTML = `<button id="open-auth-btn" class="px-5 py-2.5 rounded-full bg-charcoal text-white text-xs sm:text-sm font-semibold hover:bg-tangerine transition-all shadow-lg shadow-charcoal/15">Sign In</button>`;
+        document.getElementById('open-auth-btn').addEventListener('click', openAuthModal);
+        ws.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. MODAL CONTROLS & INIT
+    // =========================================================================
+    const modal = document.getElementById('arch-modal');
+    function openModal() { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    function closeModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+    document.getElementById('open-modal-btn').addEventListener('click', openModal);
+    document.getElementById('open-modal-btn-2').addEventListener('click', openModal);
+    document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    window.onload = async () => {
+      resizeThree();
+      animate();
+      await Promise.all([loadOverviewData(), updateSimulator(), refreshSession()]);
+    };
+  </script>
+</body>
+</html>
