@@ -1,8 +1,5 @@
 import io
 import numpy as np
-import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
 from app.db import get_conn
 from app.tneb_tariff import hourly_tneb_rate, infer_connection_profile
@@ -29,6 +26,10 @@ def process_uploaded_csv(
     filename: str = "upload.csv",
 ) -> dict:
     """Parse an uploaded hourly meter CSV or Excel (.xlsx) file, run the ML chain, and persist to SQLite."""
+    import pandas as pd
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
+
     lower_name = (filename or "").lower()
     if lower_name.endswith((".xlsx", ".xls")) or file_bytes[:2] == b"PK":
         df = pd.read_excel(io.BytesIO(file_bytes))

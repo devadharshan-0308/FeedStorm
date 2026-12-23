@@ -5,11 +5,6 @@ import os
 import sys
 from typing import Any, Dict, List
 
-from google import genai
-from google.genai import types
-from mcp.client.session import ClientSession
-from mcp.client.stdio import StdioServerParameters, stdio_client
-
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 SYSTEM_INSTRUCTION = (
@@ -40,7 +35,7 @@ def _extract_mcp_text(result: Any) -> str:
     return "\n".join(parts) if parts else json.dumps({"ok": True})
 
 
-async def _fallback_mcp_answer(session: ClientSession, question: str, building_id: str) -> Dict[str, Any]:
+async def _fallback_mcp_answer(session: Any, question: str, building_id: str) -> Dict[str, Any]:
     """Answer directly via live MCP tools when GEMINI_API_KEY is not set."""
     q = question.lower()
     tools_used: List[str] = []
@@ -109,6 +104,11 @@ async def _fallback_mcp_answer(session: ClientSession, question: str, building_i
 
 async def ask_feedstorm_ai(question: str, building_id: str = "B004") -> Dict[str, Any]:
     """Answer a user's energy question using Gemini + the FeedStorm MCP server."""
+    from google import genai
+    from google.genai import types
+    from mcp.client.session import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
     server_params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "app.mcp_server"],
