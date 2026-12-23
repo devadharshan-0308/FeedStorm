@@ -88,6 +88,84 @@
     },
     "best_energy_model": "Gradient Boosting"
   },
+  "data_quality_eda": {
+    "primary_raw_rows": 10800,
+    "primary_rows_after_lag_drop": 9960,
+    "primary_duplicate_pairs": 0,
+    "primary_missing_cells_excl_anomaly_type": 0,
+    "primary_iqr_outliers_kwh": 2,
+    "primary_anomaly_rate_pct": 1.39,
+    "bdg2_rows_loaded": 87730,
+    "bdg2_rows_after_lag_drop": 86890
+  },
+  "explainability": {
+    "global_top_features_permutation": [
+      {
+        "feature": "hvac_on",
+        "importance": 0.7843
+      },
+      {
+        "feature": "building_area_sq_m",
+        "importance": 0.3054
+      },
+      {
+        "feature": "occupancy_count",
+        "importance": 0.0578
+      },
+      {
+        "feature": "outdoor_temperature_c",
+        "importance": 0.0478
+      },
+      {
+        "feature": "rolling_24h_kwh",
+        "importance": 0.0195
+      },
+      {
+        "feature": "lighting_on",
+        "importance": 0.0169
+      },
+      {
+        "feature": "hour_cos",
+        "importance": 0.0166
+      },
+      {
+        "feature": "p_lag168",
+        "importance": 0.0092
+      }
+    ],
+    "local_top_anomaly_examples": [
+      {
+        "timestamp": "2026-01-28 14:00:00",
+        "building_id": "B004",
+        "actual_kwh": 181.53,
+        "predicted_kwh": 123.54,
+        "residual_kwh": 57.99,
+        "occupancy_count": 142,
+        "hvac_on": 1,
+        "reason": "HVAC spike"
+      },
+      {
+        "timestamp": "2026-02-12 14:00:00",
+        "building_id": "B002",
+        "actual_kwh": 126.38,
+        "predicted_kwh": 83.89,
+        "residual_kwh": 42.49,
+        "occupancy_count": 97,
+        "hvac_on": 1,
+        "reason": "HVAC spike"
+      },
+      {
+        "timestamp": "2026-02-15 13:00:00",
+        "building_id": "B004",
+        "actual_kwh": 149.29,
+        "predicted_kwh": 106.87,
+        "residual_kwh": 42.42,
+        "occupancy_count": 8,
+        "hvac_on": 1,
+        "reason": "HVAC spike"
+      }
+    ]
+  },
   "intelligence_score": {
     "total_score": 89.8,
     "breakdown": {

@@ -9,6 +9,7 @@ from sklearn.ensemble import (
     RandomForestClassifier,
     RandomForestRegressor,
 )
+from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import (
     f1_score,
@@ -201,6 +202,12 @@ def main():
     print("Loading primary dataset...")
     df = pd.read_excel(os.path.join(DATA_DIR, "primary_dataset.xlsx"), sheet_name="Hourly_Dataset")
     df["timestamp"] = pd.to_datetime(df["timestamp"])
+    primary_raw_rows = int(len(df))
+    primary_dups = int(df.duplicated(subset=["building_id", "timestamp"]).sum())
+    primary_missing_before = int(df.drop(columns=["anomaly_type"], errors="ignore").isna().sum().sum())
+    q1, q3 = df["total_energy_kwh"].quantile([0.25, 0.75])
+    iqr = float(q3 - q1)
+    primary_iqr_outliers = int(((df["total_energy_kwh"] < q1 - 1.5 * iqr) | (df["total_energy_kwh"] > q3 + 1.5 * iqr)).sum())
     df["anomaly_type"] = df["anomaly_type"].fillna("None")
     weather_map = {"Clear": 0, "Cloudy": 1, "Rainy": 2}
     df["weather_code"] = df["weather_condition"].map(weather_map).fillna(0).astype(int)
@@ -394,6 +401,39 @@ def main():
     overall_score = compute_intelligence_score(df_feat)
     building_scores = {bid: compute_intelligence_score(grp) for bid, grp in df_feat.groupby("building_id")}
 
+    # Global & Local Explainability (Criterion 6)
+    perm = permutation_importance(
+        best_energy_model,
+        test_chained[energy_features],
+        test_s["total_energy_kwh"],
+        n_repeats=5,
+        random_state=42,
+        n_jobs=-1,
+    )
+    global_importance = sorted(
+        [
+            {"feature": feat, "importance": round(float(imp), 4)}
+            for feat, imp in zip(energy_features, perm.importances_mean)
+        ],
+        key=lambda x: x["importance"],
+        reverse=True,
+    )[:8]
+
+    top_anoms = df_feat.sort_values("residual_kwh", ascending=False).head(3)
+    local_explanations = [
+        {
+            "timestamp": str(r["timestamp"]),
+            "building_id": r["building_id"],
+            "actual_kwh": round(float(r["total_energy_kwh"]), 2),
+            "predicted_kwh": round(float(r["pred_energy_kwh"]), 2),
+            "residual_kwh": round(float(r["residual_kwh"]), 2),
+            "occupancy_count": int(r["occupancy_count"]),
+            "hvac_on": int(r["hvac_on"]),
+            "reason": str(r["anomaly_type"]) if str(r["anomaly_type"]) != "None" else "Unexpected consumption spike vs ML forecast",
+        }
+        for _, r in top_anoms.iterrows()
+    ]
+
     metrics = {
         "primary_dataset": {
             "rows": int(len(df_feat)),
@@ -410,6 +450,20 @@ def main():
             "date_range": f"{bdg2['timestamp'].min()} to {bdg2['timestamp'].max()}",
             "energy_forecasting": bdg2_results,
             "best_energy_model": bdg2_best,
+        },
+        "data_quality_eda": {
+            "primary_raw_rows": primary_raw_rows,
+            "primary_rows_after_lag_drop": int(len(df_feat)),
+            "primary_duplicate_pairs": primary_dups,
+            "primary_missing_cells_excl_anomaly_type": primary_missing_before,
+            "primary_iqr_outliers_kwh": primary_iqr_outliers,
+            "primary_anomaly_rate_pct": round(float(df_feat["anomaly_label"].mean() * 100.0), 2),
+            "bdg2_rows_loaded": int(len(bdg2)),
+            "bdg2_rows_after_lag_drop": int(len(bdg2_feat)),
+        },
+        "explainability": {
+            "global_top_features_permutation": global_importance,
+            "local_top_anomaly_examples": local_explanations,
         },
         "intelligence_score": overall_score,
         "building_scores": building_scores,
@@ -446,7 +500,11 @@ def main():
     df_feat["estimated_energy_cost_inr"] = np.round(
         df_feat["total_energy_kwh"] * df_feat["electricity_tariff_inr_per_kwh"] * 1.05, 2
     )
-    df_feat.to_csv(os.path.join("app", "data", "tneb_buildings_dataset.csv"), index=False)
+    tneb_csv_path = os.path.join("app", "data", "tneb_buildings_dataset.csv")
+    try:
+        df_feat.to_csv(tneb_csv_path, index=False)
+    except PermissionError:
+        print(f"Warning: {tneb_csv_path} is locked (e.g. open in Excel); skipping CSV overwrite.")
 
     # ------------------------------------------------------------------
     # POPULATE SQLITE DATABASE (app/data/smart_building.db)
