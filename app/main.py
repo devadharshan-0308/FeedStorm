@@ -26,11 +26,24 @@ from app.auth import (
 )
 from app.custom_ml import process_uploaded_csv
 from app.db import DB_PATH, get_conn, init_db
+from app.gemini_mcp import ai_status, ask_feedstorm_ai
+from app.mcp_server import _compute_simulation
+from app.tneb_tariff import (
+    calculate_bill_from_hourly,
+    calculate_ht_iii_bill,
+    calculate_lt_ia_bill,
+    calculate_lt_v_bill,
+)
 
 STATIC_DIR = os.path.join("app", "static")
 
 app = FastAPI(title="FeedStorm - Smart Building Energy Optimization", version="3.0.0")
-app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SESSION_SECRET,
+    https_only=BASE_URL.startswith("https://"),
+    same_site="lax",
+)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -84,8 +97,25 @@ class SimulationRequest(BaseModel):
     empty_lighting_off: bool = True
     empty_hvac_standby: bool = True
     solar_offset_pct: float = Field(default=20.0, ge=0.0, le=60.0)
+    pre_cool_before_6am: bool = False
     emission_factor_kg_per_kwh: float = Field(default=0.716, ge=0.1, le=1.5)
     save: bool = True
+
+
+class TNEBBillRequest(BaseModel):
+    connection_type: str = "HT-III"
+    total_units: float = Field(default=90000.0, ge=0.0)
+    sanctioned_kw: float = Field(default=10.0, ge=0.0)
+    billing_months: float = Field(default=2.0, gt=0.0)
+    peak_units: float = Field(default=20000.0, ge=0.0)
+    night_units: float = Field(default=5000.0, ge=0.0)
+    contract_kva: float = Field(default=500.0, ge=0.0)
+    recorded_max_kva: float = Field(default=400.0, ge=0.0)
+
+
+class AIChatRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=600)
+    building_id: str = "B004"
 
 
 # ------------------------------------------------------------------
@@ -93,12 +123,12 @@ class SimulationRequest(BaseModel):
 # ------------------------------------------------------------------
 @app.get("/")
 def read_landing():
-    return FileResponse(os.path.join(STATIC_DIR, "landing.html"))
+    return FileResponse(os.path.join(STATIC_DIR, "landing.html"), headers={"Cache-Control": "no-store"})
 
 
 @app.get("/twin")
 def read_twin():
-    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"), headers={"Cache-Control": "no-store"})
 
 
 # ------------------------------------------------------------------
@@ -334,6 +364,7 @@ async def api_upload_building(
             tariff_inr=tariff_inr,
             has_solar=has_solar,
             owner_user_id=user["id"],
+            filename=file.filename or "upload.csv",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -389,6 +420,9 @@ def api_overview(request: Request):
                 b.area_sqm,
                 b.floors,
                 b.tariff_inr,
+                b.connection_type,
+                b.sanctioned_kw,
+                b.contract_kva,
                 b.intelligence_score,
                 SUM(r.total_kwh) AS total_kwh,
                 AVG(r.total_kwh) AS avg_kwh,
@@ -416,31 +450,57 @@ def api_overview(request: Request):
     light_sum = float(agg["lighting_kwh"] or 0.0)
     plug_sum = float(agg["plug_kwh"] or 0.0)
     sub_total = max(1.0, hvac_sum + light_sum + plug_sum)
-    buildings = [
-        {
-            "building_id": r["building_id"],
-            "name": r["name"] or r["building_id"],
-            "building_type": r["building_type"] or "Office",
-            "has_solar": bool(r["has_solar"]) if r["has_solar"] is not None else True,
-            "is_custom": r["owner_user_id"] is not None,
-            "area_sqm": int(r["area_sqm"]),
-            "floors": int(r["floors"]),
-            "tariff_inr": float(r["tariff_inr"]),
-            "total_kwh": round(float(r["total_kwh"]), 1),
-            "avg_kwh": round(float(r["avg_kwh"]), 2),
-            "total_cost_inr": round(float(r["total_cost_inr"]), 0),
-            "anomalies": int(r["anomalies"]),
-            "avg_occupancy": round(float(r["avg_occupancy"]), 1),
-            "score": float(r["intelligence_score"]),
-            "total_opt_kwh": round(float(r["total_opt_kwh"]), 1),
-        }
-        for r in b_rows
-    ]
+    with get_conn() as conn2:
+        hr_rows = conn2.execute(
+            "SELECT building_id, hour, total_kwh FROM hourly_readings ORDER BY timestamp ASC"
+        ).fetchall()
+    by_bldg_hours = {}
+    for hr in hr_rows:
+        by_bldg_hours.setdefault(hr["building_id"], []).append((int(hr["hour"]), float(hr["total_kwh"])))
+
+    buildings = []
+    campus_tneb_cost = 0.0
+    for r in b_rows:
+        bid = r["building_id"]
+        conn_type = r["connection_type"] or "HT-III"
+        s_kw = float(r["sanctioned_kw"] or 15.0)
+        c_kva = float(r["contract_kva"] or 250.0)
+        tneb_bill = calculate_bill_from_hourly(
+            conn_type,
+            by_bldg_hours.get(bid, []),
+            sanctioned_kw=s_kw,
+            contract_kva=c_kva,
+        )
+        if r["owner_user_id"] is None:
+            campus_tneb_cost += float(tneb_bill["total_bill_inr"])
+        buildings.append(
+            {
+                "building_id": bid,
+                "name": r["name"] or bid,
+                "building_type": r["building_type"] or "Office",
+                "has_solar": bool(r["has_solar"]) if r["has_solar"] is not None else True,
+                "is_custom": r["owner_user_id"] is not None,
+                "area_sqm": int(r["area_sqm"]),
+                "floors": int(r["floors"]),
+                "tariff_inr": float(r["tariff_inr"]),
+                "connection_type": conn_type,
+                "sanctioned_kw": s_kw,
+                "contract_kva": c_kva,
+                "tneb_bill": tneb_bill,
+                "total_kwh": round(float(r["total_kwh"]), 1),
+                "avg_kwh": round(float(r["avg_kwh"]), 2),
+                "total_cost_inr": round(float(tneb_bill["total_bill_inr"]), 0),
+                "anomalies": int(r["anomalies"]),
+                "avg_occupancy": round(float(r["avg_occupancy"]), 1),
+                "score": float(r["intelligence_score"]),
+                "total_opt_kwh": round(float(r["total_opt_kwh"]), 1),
+            }
+        )
 
     return {
         "kpis": {
             "total_kwh": round(total_kwh, 1),
-            "total_cost_inr": round(float(agg["total_cost"] or 0.0), 0),
+            "total_cost_inr": round(campus_tneb_cost or float(agg["total_cost"] or 0.0), 0),
             "total_anomalies": int(agg["total_anomalies"] or 0),
             "avg_occupancy": round(float(agg["avg_occ"] or 0.0), 1),
             "campus_peak_kwh": round(float(peak["peak_kw"] or 0.0), 1),
@@ -669,57 +729,45 @@ def api_3d_state(hour_offset: int = Query(0, ge=0, le=167)):
     }
 
 
+@app.post("/api/tneb-bill")
+def api_tneb_bill(req: TNEBBillRequest):
+    ctype = req.connection_type.upper().strip()
+    if ctype == "LT-IA":
+        return calculate_lt_ia_bill(total_units=req.total_units, billing_months=req.billing_months)
+    if ctype == "LT-V":
+        return calculate_lt_v_bill(
+            total_units=req.total_units,
+            sanctioned_kw=req.sanctioned_kw,
+            billing_months=req.billing_months,
+        )
+    return calculate_ht_iii_bill(
+        total_units=req.total_units,
+        peak_units=req.peak_units,
+        night_units=req.night_units,
+        contract_kva=req.contract_kva,
+        recorded_max_kva=req.recorded_max_kva,
+        billing_months=1.0,
+    )
+
+
 @app.post("/api/simulate")
 def api_simulate(req: SimulationRequest):
     ensure_db()
-    with get_conn() as conn:
-        cur = conn.cursor()
-        if req.building_id == "ALL":
-            rows = cur.execute(
-                """SELECT r.occupancy_count, r.hvac_kwh, r.lighting_kwh, r.plug_kwh, r.total_kwh
-                   FROM hourly_readings r
-                   JOIN buildings b ON r.building_id = b.building_id
-                   WHERE b.owner_user_id IS NULL"""
-            ).fetchall()
-            tariff = 8.0
-        else:
-            b = cur.execute("SELECT tariff_inr FROM buildings WHERE building_id = ?", (req.building_id,)).fetchone()
-            if not b:
-                raise HTTPException(status_code=404, detail=f"Unknown building_id: {req.building_id}")
-            tariff = float(b["tariff_inr"])
-            rows = cur.execute(
-                "SELECT occupancy_count, hvac_kwh, lighting_kwh, plug_kwh, total_kwh FROM hourly_readings WHERE building_id = ?",
-                (req.building_id,),
-            ).fetchall()
+    res = _compute_simulation(
+        building_id=req.building_id,
+        setpoint_delta_c=req.setpoint_delta_c,
+        empty_lighting_off=req.empty_lighting_off,
+        empty_hvac_standby=req.empty_hvac_standby,
+        solar_offset_pct=req.solar_offset_pct,
+        pre_cool_before_6am=req.pre_cool_before_6am,
+        emission_factor_kg_per_kwh=req.emission_factor_kg_per_kwh,
+    )
+    if "error" in res:
+        raise HTTPException(status_code=404, detail=res["error"])
 
-        occ = np.array([r["occupancy_count"] for r in rows], dtype=float)
-        base_hvac = np.array([r["hvac_kwh"] for r in rows], dtype=float)
-        base_light = np.array([r["lighting_kwh"] for r in rows], dtype=float)
-        base_plug = np.array([r["plug_kwh"] for r in rows], dtype=float)
-        base_total = np.array([r["total_kwh"] for r in rows], dtype=float)
-
-        sim_hvac = base_hvac.copy()
-        if req.setpoint_delta_c > 0:
-            sim_hvac = sim_hvac * max(0.65, 1.0 - 0.05 * req.setpoint_delta_c)
-        elif req.setpoint_delta_c < 0:
-            sim_hvac = sim_hvac * (1.0 + 0.06 * abs(req.setpoint_delta_c))
-
-        if req.empty_hvac_standby:
-            sim_hvac = np.where(occ == 0, sim_hvac * 0.25, sim_hvac)
-
-        sim_light = np.where(occ == 0, base_light * 0.15, base_light) if req.empty_lighting_off else base_light.copy()
-        sim_grid_kwh = (sim_hvac + sim_light + base_plug) * (1.0 - req.solar_offset_pct / 100.0)
-
-        base_kwh_sum = float(base_total.sum())
-        sim_kwh_sum = float(sim_grid_kwh.sum())
-        saved_kwh = max(0.0, base_kwh_sum - sim_kwh_sum)
-        base_cost = base_kwh_sum * tariff
-        sim_cost = sim_kwh_sum * tariff
-        saved_inr = max(0.0, base_cost - sim_cost)
-        saved_co2_kg = saved_kwh * req.emission_factor_kg_per_kwh
-
-        if req.save:
-            cur.execute(
+    if req.save:
+        with get_conn() as conn:
+            conn.execute(
                 """INSERT INTO simulation_runs (
                     created_at, building_id, setpoint_delta_c, empty_lighting_off,
                     empty_hvac_standby, solar_offset_pct, baseline_kwh, simulated_grid_kwh,
@@ -732,25 +780,28 @@ def api_simulate(req: SimulationRequest):
                     int(req.empty_lighting_off),
                     int(req.empty_hvac_standby),
                     req.solar_offset_pct,
-                    round(base_kwh_sum, 1),
-                    round(sim_kwh_sum, 1),
-                    round(saved_kwh, 1),
-                    round(saved_inr, 0),
-                    round(saved_co2_kg, 1),
+                    res["baseline_units_kwh"],
+                    res["simulated_grid_units_kwh"],
+                    res["units_saved_kwh"],
+                    res["cost_saved_inr"],
+                    res["co2_saved_kg"],
                 ),
             )
 
     return {
         "building_id": req.building_id,
-        "note": "Simulated scenario saved to SQLite (requires BMS validation for live control).",
-        "baseline_kwh": round(base_kwh_sum, 1),
-        "simulated_grid_kwh": round(sim_kwh_sum, 1),
-        "kwh_saved": round(saved_kwh, 1),
-        "pct_reduction": round((saved_kwh / base_kwh_sum * 100.0) if base_kwh_sum else 0.0, 1),
-        "baseline_cost_inr": round(base_cost, 0),
-        "simulated_cost_inr": round(sim_cost, 0),
-        "cost_saved_inr": round(saved_inr, 0),
-        "co2_saved_kg": round(saved_co2_kg, 1),
+        "connection_type": res.get("connection_type", "HT-III"),
+        "note": "Calculated using Tamil Nadu EB (LT-V / HT-III) rules and saved.",
+        "baseline_kwh": res["baseline_units_kwh"],
+        "simulated_grid_kwh": res["simulated_grid_units_kwh"],
+        "kwh_saved": res["units_saved_kwh"],
+        "pct_reduction": res["pct_reduction"],
+        "baseline_cost_inr": res["baseline_cost_inr"],
+        "simulated_cost_inr": res["simulated_cost_inr"],
+        "cost_saved_inr": res["cost_saved_inr"],
+        "co2_saved_kg": res["co2_saved_kg"],
+        "baseline_tneb_bill": res.get("baseline_tneb_bill"),
+        "simulated_tneb_bill": res.get("simulated_tneb_bill"),
     }
 
 
@@ -792,4 +843,148 @@ def api_bdg2_validation(building_id: Optional[str] = None):
             }
             for r in rows
         ],
+    }
+
+
+@app.get("/api/ai/status")
+def api_ai_status():
+    return ai_status()
+
+
+@app.post("/api/ai/chat")
+async def api_ai_chat(req: AIChatRequest):
+    ensure_db()
+    return await ask_feedstorm_ai(req.question.strip(), building_id=req.building_id.strip() or "B004")
+
+
+@app.get("/api/monthly-calendar")
+def api_monthly_calendar(building_id: str = Query("B004")):
+    ensure_db()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        b = cur.execute(
+            "SELECT building_id, name, tariff_inr, connection_type, sanctioned_kw, contract_kva FROM buildings WHERE building_id = ?",
+            (building_id,),
+        ).fetchone()
+        if not b:
+            raise HTTPException(status_code=404, detail=f"Unknown building_id: {building_id}")
+
+        daily_rows = cur.execute(
+            """
+            SELECT substr(r.timestamp, 1, 10) AS day_date,
+                   COUNT(*) AS hours_count,
+                   SUM(r.total_kwh) AS actual_units,
+                   SUM(COALESCE(p.pred_energy_kwh, r.total_kwh)) AS predicted_units,
+                   SUM(r.cost_inr) AS cost_inr,
+                   SUM(COALESCE(p.combined_anomaly, r.anomaly_label)) AS alerts,
+                   MAX(r.is_weekend) AS is_weekend,
+                   MAX(r.total_kwh) AS peak_kw
+            FROM hourly_readings r
+            LEFT JOIN ml_predictions p ON r.building_id = p.building_id AND r.timestamp = p.timestamp
+            WHERE r.building_id = ?
+            GROUP BY substr(r.timestamp, 1, 10)
+            HAVING hours_count >= 12
+            ORDER BY day_date ASC
+            """,
+            (building_id,),
+        ).fetchall()
+
+        hourly_sample = cur.execute(
+            "SELECT hour, total_kwh FROM hourly_readings WHERE building_id = ? ORDER BY timestamp DESC LIMIT 720",
+            (building_id,),
+        ).fetchall()
+
+    if not daily_rows:
+        raise HTTPException(status_code=404, detail=f"No daily data for {building_id}")
+
+    import calendar
+    from datetime import date, timedelta
+
+    today = date.today()
+    first_dt = today.replace(day=1)
+    days_in_month = calendar.monthrange(today.year, today.month)[1]
+    rec_days_target = today.day  # Days 1..today are recorded; remaining days are ML predicted
+    rec_slice = daily_rows[-rec_days_target:] if len(daily_rows) >= rec_days_target else daily_rows
+
+    weekday_preds = [float(r["predicted_units"]) for r in daily_rows if int(r["is_weekend"]) == 0]
+    weekend_preds = [float(r["predicted_units"]) for r in daily_rows if int(r["is_weekend"]) == 1]
+    overall_avg = float(np.mean([float(r["predicted_units"]) for r in daily_rows]))
+    wk_avg = float(np.mean(weekday_preds)) if weekday_preds else overall_avg
+    we_avg = float(np.mean(weekend_preds)) if weekend_preds else overall_avg * 0.65
+
+    avg_rate = float(np.mean([float(r["cost_inr"]) / max(1.0, float(r["actual_units"])) for r in rec_slice]))
+
+    days = []
+    rec_units_sum = rec_cost_sum = up_units_sum = up_cost_sum = 0.0
+    for idx in range(days_in_month):
+        cur_dt = first_dt + timedelta(days=idx)
+        iso = cur_dt.isoformat()
+        dow = cur_dt.weekday()
+        is_wknd = dow >= 5
+        if idx < len(rec_slice) and cur_dt <= today:
+            r = rec_slice[idx]
+            act_u = round(float(r["actual_units"]), 1)
+            pred_u = round(float(r["predicted_units"]), 1)
+            cost = round(float(r["cost_inr"]), 0)
+            rec_units_sum += act_u
+            rec_cost_sum += cost
+            days.append({
+                "day_num": cur_dt.day,
+                "date": iso,
+                "weekday": cur_dt.strftime("%a"),
+                "status": "recorded",
+                "is_today": cur_dt == today,
+                "actual_units": act_u,
+                "predicted_units": pred_u,
+                "cost_inr": cost,
+                "alerts": int(r["alerts"] or 0),
+                "is_weekend": is_wknd,
+            })
+        else:
+            pred_u = round(we_avg if is_wknd else wk_avg, 1)
+            cost = round(pred_u * avg_rate, 0)
+            up_units_sum += pred_u
+            up_cost_sum += cost
+            days.append({
+                "day_num": cur_dt.day,
+                "date": iso,
+                "weekday": cur_dt.strftime("%a"),
+                "status": "predicted",
+                "is_today": cur_dt == today,
+                "actual_units": None,
+                "predicted_units": pred_u,
+                "cost_inr": cost,
+                "alerts": 0,
+                "is_weekend": is_wknd,
+            })
+
+    conn_type = b["connection_type"] or "HT-III"
+    s_kw = float(b["sanctioned_kw"] or 15.0)
+    c_kva = float(b["contract_kva"] or 250.0)
+    bill_est = calculate_bill_from_hourly(
+        conn_type,
+        [(int(hr["hour"]), float(hr["total_kwh"])) for hr in hourly_sample],
+        sanctioned_kw=s_kw,
+        contract_kva=c_kva,
+    )
+    scale = (rec_units_sum + up_units_sum) / max(1.0, float(bill_est["units_kwh"]))
+
+    return {
+        "building_id": building_id,
+        "name": b["name"] or building_id,
+        "month_label": f"{today.strftime('%B %Y')} ({days_in_month} Days)",
+        "recorded_days": min(len(rec_slice), today.day),
+        "upcoming_days": days_in_month - min(len(rec_slice), today.day),
+        "recorded_units": round(rec_units_sum, 1),
+        "recorded_cost_inr": round(rec_cost_sum, 0),
+        "upcoming_units": round(up_units_sum, 1),
+        "upcoming_cost_inr": round(up_cost_sum, 0),
+        "projected_total_units": round(rec_units_sum + up_units_sum, 1),
+        "projected_monthly_bill_inr": round(rec_cost_sum + up_cost_sum, 0),
+        "bill_breakdown": {
+            "energy_charge_inr": round(float(bill_est["energy_charge_inr"]) * scale, 0),
+            "fixed_or_demand_inr": round(float(bill_est["fixed_charge_inr"] + bill_est["demand_charge_inr"]), 0),
+            "duty_or_tax_inr": round(float(bill_est["duty_or_tax_inr"]) * scale, 0),
+        },
+        "days": days,
     }

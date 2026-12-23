@@ -41,3 +41,13 @@ Ai educator/
    ```powershell
    .\.venv\Scripts\python.exe -m app.verify_api
    ```
+
+## Prototype Deployment (Render / Railway)
+
+1. Push to GitHub and connect the repo on **Render** (`render.yaml` included) or **Railway** (`Procfile` included).
+2. Set environment variables on your host:
+   - `SESSION_SECRET` (random string)
+   - `BASE_URL` (e.g. `https://feedstorm.onrender.com`)
+   - `GEMINI_API_KEY` (optional, for Gemini + MCP chat)
+   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` & `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` (optional OAuth)
+3. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`

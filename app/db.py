@@ -37,7 +37,10 @@ def init_db():
                 name TEXT,
                 building_type TEXT DEFAULT 'Office',
                 has_solar INTEGER DEFAULT 1,
-                owner_user_id INTEGER
+                owner_user_id INTEGER,
+                connection_type TEXT DEFAULT 'HT-III',
+                sanctioned_kw REAL DEFAULT 0.0,
+                contract_kva REAL DEFAULT 0.0
             );
 
             CREATE TABLE IF NOT EXISTS users (
@@ -157,3 +160,9 @@ def init_db():
             cur.execute("ALTER TABLE buildings ADD COLUMN has_solar INTEGER DEFAULT 1")
         if "owner_user_id" not in cols:
             cur.execute("ALTER TABLE buildings ADD COLUMN owner_user_id INTEGER")
+        if "connection_type" not in cols:
+            cur.execute("ALTER TABLE buildings ADD COLUMN connection_type TEXT DEFAULT 'HT-III'")
+        if "sanctioned_kw" not in cols:
+            cur.execute("ALTER TABLE buildings ADD COLUMN sanctioned_kw REAL DEFAULT 0.0")
+        if "contract_kva" not in cols:
+            cur.execute("ALTER TABLE buildings ADD COLUMN contract_kva REAL DEFAULT 0.0")

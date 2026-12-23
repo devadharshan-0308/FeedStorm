@@ -5,6 +5,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
 from app.db import get_conn
+from app.tneb_tariff import hourly_tneb_rate, infer_connection_profile
 
 
 def _pick_col(df: pd.DataFrame, candidates: list[str]):
@@ -15,6 +16,8 @@ def _pick_col(df: pd.DataFrame, candidates: list[str]):
     return None
 
 
+
+
 def process_uploaded_csv(
     file_bytes: bytes,
     building_name: str,
@@ -23,11 +26,16 @@ def process_uploaded_csv(
     tariff_inr: float,
     has_solar: bool,
     owner_user_id: int,
+    filename: str = "upload.csv",
 ) -> dict:
-    """Parse an uploaded hourly meter CSV, run the 4-helper ML chain, and persist to SQLite."""
-    df = pd.read_csv(io.BytesIO(file_bytes))
+    """Parse an uploaded hourly meter CSV or Excel (.xlsx) file, run the ML chain, and persist to SQLite."""
+    lower_name = (filename or "").lower()
+    if lower_name.endswith((".xlsx", ".xls")) or file_bytes[:2] == b"PK":
+        df = pd.read_excel(io.BytesIO(file_bytes))
+    else:
+        df = pd.read_csv(io.BytesIO(file_bytes))
     if df.empty or len(df) < 48:
-        raise ValueError("CSV must contain at least 48 hourly rows.")
+        raise ValueError("File must contain at least 48 hourly rows.")
 
     ts_col = _pick_col(df, ["timestamp", "time", "datetime", "date"])
     kwh_col = _pick_col(df, ["total_energy_kwh", "total_kwh", "kwh", "power", "electricity", "energy_kwh"])
@@ -78,7 +86,7 @@ def process_uploaded_csv(
     work["occupancy_rate"] = np.clip(work["occupancy_count"] / max(1.0, area_sqm / 14.0), 0.0, 1.0)
     work["cost_inr"] = np.round(work["total_kwh"] * tariff_inr, 2)
 
-    # Lag features (use 24h lag so 48+ row uploads work seamlessly)
+
     work["p_lag1"] = work["total_kwh"].shift(1)
     work["p_lag24"] = work["total_kwh"].shift(24)
     work["o_lag1"] = work["occupancy_count"].shift(1)
@@ -92,12 +100,11 @@ def process_uploaded_csv(
         train = work.iloc[:-8]
         test = work.iloc[-8:]
 
-    # Helper 1: Occupancy Forecast
     occ_feats = ["hour", "hour_sin", "hour_cos", "dow", "is_weekend", "outdoor_temp_c", "o_lag1", "o_lag24"]
     m_occ = HistGradientBoostingRegressor(max_iter=120, max_depth=6, random_state=42).fit(train[occ_feats], train["occupancy_count"])
     work["pred_occupancy"] = np.round(np.clip(m_occ.predict(work[occ_feats]), 0, None), 1)
 
-    # Helper 2: Energy Prediction (chained from pred_occupancy)
+
     eng_feats = ["hour", "hour_sin", "hour_cos", "dow", "is_weekend", "outdoor_temp_c", "pred_occupancy", "hvac_on", "hvac_setpoint_c", "lighting_on", "p_lag1", "p_lag24"]
     m_eng = HistGradientBoostingRegressor(max_iter=150, max_depth=6, random_state=42).fit(train.assign(pred_occupancy=train["occupancy_count"])[eng_feats], train["total_kwh"])
     work["pred_energy_kwh"] = np.round(np.clip(m_eng.predict(work[eng_feats]), 0, None), 2)
@@ -107,7 +114,7 @@ def process_uploaded_csv(
     rmse = round(float(root_mean_squared_error(test["total_kwh"], test_pred)), 3)
     r2 = round(float(r2_score(test["total_kwh"], test_pred)), 4)
 
-    # Helper 3: HVAC Optimizer
+
     empty_mask = work["pred_occupancy"] < 2.0
     opt_hvac_on = np.where(empty_mask, 0, work["hvac_on"])
     opt_setpoint = np.where(empty_mask, 28.0, np.maximum(work["hvac_setpoint_c"], 24.0))
@@ -122,19 +129,33 @@ def process_uploaded_csv(
         2,
     )
 
-    # Helper 4: Anomaly Detection (3-sigma residual + zero-occupancy check)
+ 
     work["residual_kwh"] = np.round(work["total_kwh"] - work["pred_energy_kwh"], 2)
     res_std = max(0.5, float(np.std(work.loc[train.index, "residual_kwh"])))
     zflag = (work["residual_kwh"].abs() > 3.0 * res_std) | ((work["occupancy_count"] == 0) & (work["residual_kwh"] > 2.0 * res_std))
     work["zscore_anomaly"] = zflag.astype(int)
 
-    # Intelligence Score
     eui_hr = (work["total_kwh"] / (area_sqm / 100.0)).mean()
     s_eui = round(float(np.clip(25.0 - max(0.0, eui_hr - 2.0) * 4.5, 5.0, 25.0)), 1)
     s_occ = round(float(np.clip(25.0 * (1.0 - ((work["occupancy_count"] == 0) & (work["hvac_on"] == 1)).mean() * 2.5), 5.0, 25.0)), 1)
     s_anom = round(float(np.clip(25.0 * (1.0 - work["zscore_anomaly"].mean() * 8.0), 5.0, 25.0)), 1)
     s_light = round(float(np.clip(25.0 * (1.0 - ((work["occupancy_count"] == 0) & (work["lighting_on"] == 1)).mean() * 2.0), 5.0, 25.0)), 1)
     intel_score = round(s_eui + s_occ + s_anom + s_light, 1)
+
+    peak_kw = float(work["total_kwh"].max())
+    if (building_type or "").lower() in ("home", "residential", "house", "apartment"):
+        tneb_prof = {"connection_type": "LT-IA", "sanctioned_kw": 0.0, "contract_kva": 0.0}
+        effective_tariff = 4.70
+    else:
+        tneb_prof = infer_connection_profile(area_sqm, peak_kw)
+        effective_tariff = 10.45 if tneb_prof["connection_type"] == "LT-V" else 9.40
+    conn_type = tneb_prof["connection_type"]
+    sanctioned_kw = tneb_prof["sanctioned_kw"]
+    contract_kva = tneb_prof["contract_kva"]
+    work["cost_inr"] = np.round(
+        [k * hourly_tneb_rate(conn_type, int(h), float(work["total_kwh"].sum())) * 1.05 for h, k in zip(work["hour"], work["total_kwh"])],
+        2,
+    )
 
     with get_conn() as conn:
         cur = conn.cursor()
@@ -145,9 +166,10 @@ def process_uploaded_csv(
             """INSERT INTO buildings (
                 building_id, area_sqm, floors, tariff_inr, intelligence_score,
                 score_energy_intensity, score_hvac_alignment, score_anomaly_health,
-                score_lighting_efficiency, name, building_type, has_solar, owner_user_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (bid, area_sqm, 3, tariff_inr, intel_score, s_eui, s_occ, s_anom, s_light, building_name, building_type, int(has_solar), owner_user_id),
+                score_lighting_efficiency, name, building_type, has_solar, owner_user_id,
+                connection_type, sanctioned_kw, contract_kva
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (bid, area_sqm, 3, effective_tariff, intel_score, s_eui, s_occ, s_anom, s_light, building_name, building_type, int(has_solar), owner_user_id, conn_type, sanctioned_kw, contract_kva),
         )
 
         reading_rows = [

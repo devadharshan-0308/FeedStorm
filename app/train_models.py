@@ -22,8 +22,18 @@ from sklearn.preprocessing import StandardScaler
 
 try:
     from app.db import get_conn, init_db
+    from app.tneb_tariff import hourly_tneb_rate, tod_slot_label
 except ImportError:
     from db import get_conn, init_db
+    from tneb_tariff import hourly_tneb_rate, tod_slot_label
+
+TNEB_PROFILES = {
+    "B001": {"name": "T. Nagar Small Office", "building_type": "Small Office", "connection_type": "LT-V", "sanctioned_kw": 15.0, "contract_kva": 0.0, "tariff_inr": 10.45},
+    "B002": {"name": "Anna Nagar Co-Work Studio", "building_type": "Small Office", "connection_type": "LT-V", "sanctioned_kw": 25.0, "contract_kva": 0.0, "tariff_inr": 10.45},
+    "B003": {"name": "Guindy Tech Park Wing A", "building_type": "Corporate Office", "connection_type": "HT-III", "sanctioned_kw": 0.0, "contract_kva": 250.0, "tariff_inr": 9.40},
+    "B004": {"name": "OMR Corporate HQ", "building_type": "Corporate Office", "connection_type": "HT-III", "sanctioned_kw": 0.0, "contract_kva": 400.0, "tariff_inr": 9.40},
+    "B005": {"name": "Taramani Data & HVAC Tower", "building_type": "Corporate Office", "connection_type": "HT-III", "sanctioned_kw": 0.0, "contract_kva": 500.0, "tariff_inr": 9.40},
+}
 
 ARTIFACTS_DIR = os.path.join("app", "artifacts")
 DATA_DIR = os.path.join("app", "data")
@@ -421,6 +431,23 @@ def main():
     with open(os.path.join(ARTIFACTS_DIR, "metrics.json"), "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
+    # Apply Tamil Nadu EB (TNEB LT-V & HT-III) hourly rates + 5% duty/tax and export dataset
+    df_feat["connection_type"] = df_feat["building_id"].map(lambda b: TNEB_PROFILES.get(b, {}).get("connection_type", "HT-III"))
+    df_feat["sanctioned_kw"] = df_feat["building_id"].map(lambda b: TNEB_PROFILES.get(b, {}).get("sanctioned_kw", 0.0))
+    df_feat["contract_kva"] = df_feat["building_id"].map(lambda b: TNEB_PROFILES.get(b, {}).get("contract_kva", 250.0))
+    df_feat["tod_slot"] = [
+        tod_slot_label(ct, int(hr))
+        for ct, hr in zip(df_feat["connection_type"], df_feat["hour"])
+    ]
+    df_feat["electricity_tariff_inr_per_kwh"] = [
+        round(hourly_tneb_rate(ct, int(hr)), 2)
+        for ct, hr in zip(df_feat["connection_type"], df_feat["hour"])
+    ]
+    df_feat["estimated_energy_cost_inr"] = np.round(
+        df_feat["total_energy_kwh"] * df_feat["electricity_tariff_inr_per_kwh"] * 1.05, 2
+    )
+    df_feat.to_csv(os.path.join("app", "data", "tneb_buildings_dataset.csv"), index=False)
+
     # ------------------------------------------------------------------
     # POPULATE SQLITE DATABASE (app/data/smart_building.db)
     # ------------------------------------------------------------------
@@ -438,21 +465,35 @@ def main():
         for bid, grp in df_feat.groupby("building_id"):
             sc = building_scores[bid]
             bd = sc["breakdown"]
+            prof = TNEB_PROFILES.get(bid, {})
             bldg_rows.append(
                 (
                     bid,
                     float(grp["building_area_sq_m"].iloc[0]),
                     BUILDING_FLOORS.get(bid, 4),
-                    float(grp["electricity_tariff_inr_per_kwh"].iloc[0]),
+                    float(prof.get("tariff_inr", grp["electricity_tariff_inr_per_kwh"].iloc[0])),
                     sc["total_score"],
                     bd["energy_intensity"],
                     bd["hvac_occupancy_alignment"],
                     bd["anomaly_free_health"],
                     bd["lighting_standby_efficiency"],
+                    prof.get("name", bid),
+                    prof.get("building_type", "Office"),
+                    1,
+                    None,
+                    prof.get("connection_type", "HT-III"),
+                    float(prof.get("sanctioned_kw", 0.0)),
+                    float(prof.get("contract_kva", 250.0)),
                 )
             )
         cur.executemany(
-            "INSERT INTO buildings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", bldg_rows
+            """INSERT INTO buildings (
+                building_id, area_sqm, floors, tariff_inr, intelligence_score,
+                score_energy_intensity, score_hvac_alignment, score_anomaly_health,
+                score_lighting_efficiency, name, building_type, has_solar,
+                owner_user_id, connection_type, sanctioned_kw, contract_kva
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            bldg_rows,
         )
 
         reading_rows = [

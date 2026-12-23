@@ -10,3 +10,5 @@ httpx
 itsdangerous
 python-multipart
 python-dotenv
+mcp
+google-genai

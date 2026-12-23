@@ -199,7 +199,7 @@
           <div class="flex items-center gap-2">
             <a href="/" class="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-charcoal text-white hover:bg-tangerine transition">← Home</a>
             <span class="font-mono text-[10px] sm:text-[11px] tracking-[0.14em] uppercase text-charcoal font-bold">FEEDSTORM · SMART TWIN</span>
-            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/80 text-charcoal font-semibold border border-white">₹8/kWh</span>
+            <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/80 text-charcoal font-semibold border border-white">₹8/unit (kWh)</span>
           </div>
           <div id="building-selector" class="flex items-center gap-1 flex-wrap"></div>
         </div>
@@ -220,18 +220,13 @@
           </button>
         </div>
 
-        <!-- Row 2: Floor Isolation + Mood + Weather -->
+        <!-- Row 2: Floor Isolation + Weather (Day/Golden/Night follows selected AM/PM time automatically) -->
         <div class="flex items-center gap-1.5 flex-wrap justify-end">
           <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
             <button data-isolate="all" class="iso-btn active px-2 py-0.5 rounded-full text-[10px] font-mono bg-charcoal text-white transition-all">ALL</button>
             <button data-isolate="1" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F1</button>
             <button data-isolate="2" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F2</button>
             <button data-isolate="3" class="iso-btn px-2 py-0.5 rounded-full text-[10px] font-mono text-charcoal/70 hover:text-charcoal transition-all">F3</button>
-          </div>
-          <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
-            <button data-mood="Day" class="mood-btn active px-2 py-0.5 rounded-full text-[10px] font-semibold bg-tangerine text-white transition-all">Day</button>
-            <button data-mood="Golden" class="mood-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Golden</button>
-            <button data-mood="Night" class="mood-btn px-2 py-0.5 rounded-full text-[10px] font-medium text-charcoal/70 hover:text-charcoal transition-all">Night</button>
           </div>
           <div class="glass-hud rounded-full px-1.5 py-0.5 flex items-center gap-0.5">
             <button data-weather="Clear" class="weather-btn active px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-600 text-white transition-all">Clear</button>
@@ -264,16 +259,18 @@
 
         <!-- Compact Glass Metric Pills -->
         <div class="flex items-center gap-1.5 flex-wrap mb-2">
+          <span id="hero-units" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-charcoal">78.4 units/hr</span>
+          <span id="hero-ml-units" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-sky-800">ML Forecast: --</span>
           <span id="hero-cost" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-emerald-700">₹627 / hr</span>
           <span id="hero-occ" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-charcoal">54 People</span>
           <span id="hero-score" class="glass-hud rounded-full px-2.5 py-0.5 font-mono text-[10px] sm:text-[11px] font-semibold text-tangerine">SCORE 90.9/100</span>
         </div>
 
         <!-- Live Solar vs Grid Supply Bar -->
-        <div class="glass-hud rounded-xl px-3 py-2 w-[235px] sm:w-[265px]">
+        <div class="glass-hud rounded-xl px-3 py-2 w-[250px] sm:w-[285px]">
           <div class="flex items-center justify-between text-[9.5px] font-mono font-semibold mb-1">
-            <span class="text-emerald-700">SOLAR <span id="solar-kw-val">24.2</span> kW</span>
-            <span class="text-tangerine">GRID <span id="grid-kw-val">54.2</span> kW</span>
+            <span class="text-emerald-700">SOLAR <span id="solar-kw-val">24.2</span> units/hr</span>
+            <span class="text-tangerine">GRID <span id="grid-kw-val">54.2</span> units/hr</span>
           </div>
           <div class="w-full h-1.5 rounded-full bg-sand overflow-hidden flex">
             <div id="solar-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 31%"></div>
@@ -282,30 +279,45 @@
         </div>
       </div>
 
-      <!-- BOTTOM-RIGHT: 24-HOUR TIME SCRUBBER WITH ANOMALY MARKERS -->
-      <div class="absolute bottom-4 right-4 sm:bottom-5 sm:right-6 z-20 w-[240px] sm:w-[295px] glass-hud rounded-2xl p-3.5 pointer-events-auto shadow-xl">
+      <!-- BOTTOM-RIGHT: 24-HOUR TIME SCRUBBER WITH ANALOG CLOCK & ANOMALY MARKERS -->
+      <div class="absolute bottom-4 right-4 sm:bottom-5 sm:right-6 z-20 w-[260px] sm:w-[315px] glass-hud rounded-2xl p-3.5 pointer-events-auto shadow-xl">
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-2">
-            <button id="play-pause-btn" class="w-6 h-6 rounded-full bg-charcoal text-white flex items-center justify-center hover:bg-tangerine transition-colors" title="Play / Pause 24h Cycle">
+            <button id="play-pause-btn" class="w-6 h-6 rounded-full bg-charcoal text-white flex items-center justify-center hover:bg-tangerine transition-colors shrink-0" title="Play / Pause 24h Cycle">
               <svg id="play-icon" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
               <svg id="pause-icon" class="hidden" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>
             </button>
-            <span id="clock-display" class="font-mono text-xs font-bold text-charcoal">14:00</span>
-            <span id="day-phase-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-tangerine/15 text-tangerine font-semibold">PEAK DAY</span>
+            <svg id="analog-clock" width="32" height="32" viewBox="0 0 40 40" class="shrink-0">
+              <circle cx="20" cy="20" r="18" fill="#ffffff" stroke="#161618" stroke-width="1.8" stroke-opacity="0.22"/>
+              <line x1="20" y1="4" x2="20" y2="7" stroke="#161618" stroke-width="1.4" stroke-opacity="0.45"/>
+              <line x1="36" y1="20" x2="33" y2="20" stroke="#161618" stroke-width="1.4" stroke-opacity="0.45"/>
+              <line x1="20" y1="36" x2="20" y2="33" stroke="#161618" stroke-width="1.4" stroke-opacity="0.45"/>
+              <line x1="4" y1="20" x2="7" y2="20" stroke="#161618" stroke-width="1.4" stroke-opacity="0.45"/>
+              <line id="clock-hour-hand" x1="20" y1="20" x2="20" y2="10.5" stroke="#f46b1a" stroke-width="2.4" stroke-linecap="round"/>
+              <line id="clock-min-hand" x1="20" y1="20" x2="20" y2="7.5" stroke="#161618" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="20" cy="20" r="2" fill="#161618"/>
+            </svg>
+            <div>
+              <span id="clock-display" class="font-mono text-xs font-bold text-charcoal block leading-none">2:00 PM</span>
+              <span id="day-phase-badge" class="inline-block text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-tangerine/15 text-tangerine font-semibold mt-0.5">PEAK DAY</span>
+            </div>
           </div>
-          <span id="anomaly-count-badge" class="font-mono text-[10px] font-semibold text-[#ff3b5c]">1 Alert</span>
+          <div class="flex flex-col items-end gap-0.5">
+            <span id="anomaly-count-badge" class="font-mono text-[10px] font-semibold text-[#ff3b5c]">1 Alert</span>
+            <button id="live-now-btn" type="button" class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-charcoal/10 hover:bg-tangerine hover:text-white text-charcoal font-semibold transition" title="Sync to Current Live Time">Live Now</button>
+          </div>
         </div>
 
         <input id="time-scrubber" type="range" min="0" max="23" value="14" class="cyber-slider w-full mb-1.5" />
 
         <!-- Clickable Hour Timeline with Anomaly Dots -->
         <div class="flex items-center justify-between text-[9px] font-mono text-charcoal/55 px-0.5">
-          <button class="hour-jump hover:text-charcoal font-semibold" data-h="0">00h</button>
-          <button class="hour-jump hover:text-charcoal font-semibold" data-h="6">06h</button>
-          <button class="hour-jump hover:text-charcoal font-semibold" data-h="12">12h</button>
-          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="14" title="HVAC Spike Anomaly">14h•</button>
-          <button class="hour-jump hover:text-charcoal font-semibold" data-h="18">18h</button>
-          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="22" title="Lights Left On Anomaly">22h•</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="0">12 AM</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="6">6 AM</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="12">12 PM</button>
+          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="14" title="HVAC Spike Anomaly">2 PM•</button>
+          <button class="hour-jump hover:text-charcoal font-semibold" data-h="18">6 PM</button>
+          <button class="hour-jump hover:text-charcoal text-[#ff3b5c] font-bold" data-h="22" title="Lights Left On Anomaly">10 PM•</button>
         </div>
       </div>
     </section>
@@ -315,10 +327,12 @@
 
       <!-- Architectural Tab Bar -->
       <div class="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-hairline bg-[#f8f1e8] shrink-0">
-        <div class="flex items-center gap-5">
-          <button data-tab="floorplan" class="tab-btn active font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal border-b-2 border-tangerine pb-1 transition-colors">Floor Plan</button>
-          <button data-tab="analytics" class="tab-btn font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Usage &amp; Health</button>
-          <button data-tab="simulator" class="tab-btn font-display uppercase tracking-[0.06em] text-xs font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Bill Savings</button>
+        <div class="flex items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar">
+          <button data-tab="floorplan" class="tab-btn active whitespace-nowrap font-display uppercase tracking-[0.03em] text-[10px] font-bold text-charcoal border-b-2 border-tangerine pb-1 transition-colors">Floor Plan</button>
+          <button data-tab="analytics" class="tab-btn whitespace-nowrap font-display uppercase tracking-[0.03em] text-[10px] font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Usage</button>
+          <button data-tab="simulator" class="tab-btn whitespace-nowrap font-display uppercase tracking-[0.03em] text-[10px] font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Savings</button>
+          <button data-tab="monthly" class="tab-btn whitespace-nowrap font-display uppercase tracking-[0.03em] text-[10px] font-bold text-charcoal/45 hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">Monthly Bill</button>
+          <button data-tab="ai" class="tab-btn whitespace-nowrap font-display uppercase tracking-[0.03em] text-[10px] font-bold text-tangerine hover:text-charcoal pb-1 border-b-2 border-transparent transition-colors">FeedStorm AI</button>
         </div>
         <button id="close-sidebar-btn" class="text-[11px] font-mono font-semibold text-charcoal/55 hover:text-charcoal flex items-center gap-1.5 transition-colors">
           <span>CLOSE</span>
@@ -562,18 +576,25 @@
                 </div>
                 <button id="sim-lights-off" class="toggle-track on"><div class="toggle-thumb"></div></button>
               </div>
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-semibold text-charcoal">Pre-Cool Before 6 AM</div>
+                  <div class="text-[10px] font-mono text-charcoal/50">Avoids peak-hour extra charges &amp; lowers demand</div>
+                </div>
+                <button id="sim-precool" class="toggle-track"><div class="toggle-thumb"></div></button>
+              </div>
             </div>
 
             <div class="grid grid-cols-3 gap-2 pt-2 border-t border-hairline">
               <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 min-w-0">
-                <div class="text-[9px] font-mono text-charcoal/55 uppercase">ENERGY SAVED</div>
-                <div id="sim-kwh-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-charcoal mt-0.5 truncate">-- MWh</div>
+                <div class="text-[9px] font-mono text-charcoal/55 uppercase">UNITS SAVED</div>
+                <div id="sim-kwh-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-charcoal mt-0.5 truncate">-- units</div>
                 <div id="sim-pct-saved" class="font-mono text-[10px] text-tangerine font-semibold">--%</div>
               </div>
               <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 min-w-0">
                 <div class="text-[9px] font-mono text-charcoal/55 uppercase">COST SAVED</div>
                 <div id="sim-inr-saved" class="font-sans font-extrabold tabular-nums text-base sm:text-lg text-emerald-700 mt-0.5 truncate">₹--</div>
-                <div class="font-mono text-[10px] text-charcoal/55">@ ₹8/kWh</div>
+                <div class="font-mono text-[10px] text-charcoal/55">@ ₹8/unit</div>
               </div>
               <div class="rounded-xl bg-charcoal text-white p-2.5 min-w-0">
                 <div class="text-[9px] font-mono text-white/60 uppercase">CO₂ AVOIDED</div>
@@ -585,6 +606,89 @@
             <button id="apply-sim-btn" class="w-full py-2.5 rounded-full bg-tangerine hover:bg-tangerineBright text-white font-semibold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-tangerine/25">
               Save &amp; Apply to 3D Twin
             </button>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 4: MONTHLY BILL & CALENDAR ==================== -->
+        <div id="tab-monthly" class="tab-pane hidden space-y-3.5">
+          <div class="rounded-2xl border border-white bg-white/90 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display uppercase text-lg font-extrabold tracking-tight text-charcoal leading-none">MONTHLY BILL &amp; CALENDAR</h3>
+                <div id="cal-month-label" class="font-mono text-[10px] text-charcoal/55 mt-1">Loading 30-day cycle...</div>
+              </div>
+              <span id="cal-bldg-badge" class="px-2.5 py-0.5 rounded-full bg-tangerine/15 text-tangerine font-mono text-[10px] font-bold">B004</span>
+            </div>
+
+            <!-- 3 Monthly Summary Cards -->
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-charcoal/55 uppercase">RECORDED</div>
+                <div id="cal-rec-cost" class="font-sans font-extrabold tabular-nums text-sm sm:text-base text-charcoal mt-0.5 truncate">₹--</div>
+                <div id="cal-rec-units" class="font-mono text-[9.5px] text-charcoal/60 truncate">-- units</div>
+              </div>
+              <div class="rounded-xl bg-[#f8f3ec] border border-dashed border-tangerine/50 p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-tangerine uppercase">UPCOMING (ML)</div>
+                <div id="cal-up-cost" class="font-sans font-extrabold tabular-nums text-sm sm:text-base text-tangerine mt-0.5 truncate">₹--</div>
+                <div id="cal-up-units" class="font-mono text-[9.5px] text-charcoal/60 truncate">-- units</div>
+              </div>
+              <div class="rounded-xl bg-charcoal text-white p-2.5 min-w-0">
+                <div class="text-[9px] font-mono text-white/60 uppercase">MONTHLY BILL</div>
+                <div id="cal-tot-cost" class="font-sans font-extrabold tabular-nums text-sm sm:text-base text-tangerineBright mt-0.5 truncate">₹--</div>
+                <div id="cal-tot-units" class="font-mono text-[9.5px] text-white/70 truncate">-- units</div>
+              </div>
+            </div>
+            <div id="cal-bill-breakdown" class="font-mono text-[10px] text-charcoal/65 bg-[#f8f3ec] rounded-xl px-3 py-2 border border-hairline">
+              Energy: -- · Fixed/Demand: -- · Tax: --
+            </div>
+          </div>
+
+          <!-- Interactive 30-Day Calendar Grid -->
+          <div class="rounded-2xl border border-white bg-white/90 p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between text-[10px] font-mono text-charcoal/60">
+              <span>CLICK A DAY TO INSPECT</span>
+              <span class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>Recorded</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-tangerine"></span>ML Forecast</span>
+              </span>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center font-mono text-[9px] text-charcoal/45 font-bold">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+            <div id="cal-day-detail" class="rounded-xl bg-[#f8f3ec] border border-hairline p-2.5 text-[11px] text-charcoal">
+              Select any day above to view Recorded vs ML Predicted units and cost.
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 5: FEEDSTORM AI (GEMINI + MCP) ==================== -->
+        <div id="tab-ai" class="tab-pane hidden flex-col h-full space-y-3">
+          <div class="rounded-2xl border border-white bg-white/90 p-4 shadow-sm flex flex-col flex-1 min-h-[380px] space-y-3">
+            <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+              <div>
+                <h3 class="font-display uppercase text-lg font-extrabold tracking-tight text-charcoal leading-none">FEEDSTORM AI</h3>
+                <div id="twin-ai-status" class="font-mono text-[10px] text-emerald-700 mt-1">Connecting to Gemini + MCP...</div>
+              </div>
+              <span class="w-2.5 h-2.5 rounded-full bg-tangerine animate-pulse"></span>
+            </div>
+
+            <div id="twin-ai-messages" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs leading-relaxed">
+              <div class="rounded-xl bg-[#f8f3ec] border border-hairline p-3 text-charcoal">
+                Hi! Ask me about the selected building's power usage, waste alerts, or how to lower your electricity bill.
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" class="twin-ai-chip px-2.5 py-1 rounded-full bg-[#efe5d8] hover:bg-tangerine hover:text-white text-[10px] font-semibold text-charcoal transition" data-q="How much ₹ can I save?">How much ₹ can I save?</button>
+              <button type="button" class="twin-ai-chip px-2.5 py-1 rounded-full bg-[#efe5d8] hover:bg-tangerine hover:text-white text-[10px] font-semibold text-charcoal transition" data-q="Show waste alerts">Show waste alerts</button>
+              <button type="button" class="twin-ai-chip px-2.5 py-1 rounded-full bg-[#efe5d8] hover:bg-tangerine hover:text-white text-[10px] font-semibold text-charcoal transition" data-q="Give me 5 power saving tips">5 saving tips</button>
+            </div>
+
+            <form id="twin-ai-form" class="flex items-center gap-2 pt-1">
+              <input id="twin-ai-input" type="text" required placeholder="Ask about AC, solar, or bill savings..." class="flex-1 rounded-full bg-[#f8f3ec] border border-hairline px-3.5 py-2 text-xs text-charcoal outline-none focus:border-tangerine" />
+              <button type="submit" class="px-4 py-2 rounded-full bg-tangerine hover:bg-tangerineBright text-white text-xs font-bold transition">Ask</button>
+            </form>
           </div>
         </div>
 
@@ -922,18 +1026,18 @@
     renderer.toneMappingExposure = 1.12;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d1b2e);
-    scene.fog = new THREE.FogExp2(0x0d1b2e, 0.011);
+    scene.background = new THREE.Color(0x9bd0ff);
+    scene.fog = new THREE.FogExp2(0xcde8ff, 0.0026);
 
-    const camera = new THREE.PerspectiveCamera(40, viewportPanel.clientWidth / viewportPanel.clientHeight, 0.1, 220);
-    camera.position.set(18.5, 13.5, 24.5);
+    const camera = new THREE.PerspectiveCamera(40, viewportPanel.clientWidth / viewportPanel.clientHeight, 0.1, 450);
+    camera.position.set(-23.5, 13.5, 56.5);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.target.set(0, 4.6, 0);
+    controls.target.set(-42, 4.6, 32);
     controls.minDistance = 5.5;
-    controls.maxDistance = 52;
+    controls.maxDistance = 155;
     controls.maxPolarAngle = Math.PI * 0.485;
 
     // Lights
@@ -1008,37 +1112,302 @@
     }
 
     // =========================================================================
-    // 4. LANDSCAPED CAMPUS PLAZA, WATER FEATURE & TREES
+    // 4. DYNAMIC 3D SKY, CLOUDS, SUN/MOON & 5-BUILDING CAMPUS PLAZA
     // =========================================================================
-    // Outer Grass Lawn
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.92 }));
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 16;
+    skyCanvas.height = 256;
+    const skyCtx = skyCanvas.getContext('2d');
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    function paintSky(topHex, midHex, botHex) {
+      const g = skyCtx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, topHex);
+      g.addColorStop(0.55, midHex);
+      g.addColorStop(1.0, botHex);
+      skyCtx.fillStyle = g;
+      skyCtx.fillRect(0, 0, 16, 256);
+      skyTex.needsUpdate = true;
+    }
+    paintSky('#3b82f6', '#93c5fd', '#e0f2fe');
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(210, 32, 20),
+      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false })
+    );
+    scene.add(skyDome);
+
+    const celestialOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(4.2, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false })
+    );
+    celestialOrb.position.set(48, 64, -75);
+    scene.add(celestialOrb);
+
+    const starsGeo = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(260 * 3);
+    for (let i = 0; i < 260; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.42;
+      const rad = 185;
+      starPositions[i * 3] = rad * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = rad * Math.cos(phi) + 8;
+      starPositions[i * 3 + 2] = rad * Math.sin(phi) * Math.sin(theta);
+    }
+    starsGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starsPoints = new THREE.Points(
+      starsGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.85, fog: false })
+    );
+    starsPoints.visible = false;
+    scene.add(starsPoints);
+
+    const cloudsGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, transparent: true, opacity: 0.88 });
+    const cloudList = [];
+    for (let i = 0; i < 11; i++) {
+      const cg = new THREE.Group();
+      const bx = -95 + i * 19;
+      const by = 28 + (i % 3) * 5;
+      const bz = -55 + (i % 4) * 22;
+      [0, 2.2, -2.0].forEach((ox, idx) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(idx === 0 ? 2.6 : 1.9, 10, 10), cloudMat);
+        puff.position.set(ox, idx === 0 ? 0.4 : 0, (idx % 2) * 0.7);
+        puff.scale.set(1.5, 0.75, 1.1);
+        cg.add(puff);
+      });
+      cg.position.set(bx, by, bz);
+      cloudsGroup.add(cg);
+      cloudList.push({ group: cg, speed: 0.55 + (i % 3) * 0.25 });
+    }
+    scene.add(cloudsGroup);
+
+    // Outer City Ground, Full-Horizon Road Grid, Sidewalks, Parks, Skyline & Moving Vehicles
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.92 }));
     lawn.rotation.x = -Math.PI / 2;
     lawn.position.y = -0.32;
     lawn.receiveShadow = true;
     scene.add(lawn);
 
-    // Concrete Podium / Plaza Pavers
-    addBox(34, 0.55, 22, new THREE.MeshStandardMaterial({ map: TEX.pavers, roughness: 0.78 }), 0, -0.05, 0.5, scene, false);
+    const cityGroup = new THREE.Group();
+    scene.add(cityGroup);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.88 });
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xa8b3c2, roughness: 0.82 });
+    const blockPlazaMat = new THREE.MeshStandardMaterial({ map: TEX.pavers, roughness: 0.85 });
+    const laneMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    const streetLampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    const EW_ROADS = [-80, -48, -16, 16, 48, 80];
+    const NS_ROADS = [-106, -64, -21, 21, 64, 106];
+
+    // East-West Avenues + Sidewalks + Dashed Lane Markings (to horizon)
+    EW_ROADS.forEach((rz) => {
+      addBox(340, 0.10, 8.6, sidewalkMat, 0, -0.28, rz, cityGroup, false);
+      addBox(340, 0.12, 6.2, roadMat, 0, -0.26, rz, cityGroup, false);
+      for (let dx = -160; dx <= 160; dx += 7) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.02, 0.18), laneMat);
+        dash.position.set(dx, -0.19, rz);
+        cityGroup.add(dash);
+      }
+    });
+
+    // North-South Streets + Sidewalks + Dashed Lane Markings (to horizon)
+    NS_ROADS.forEach((rx) => {
+      addBox(8.6, 0.10, 340, sidewalkMat, rx, -0.28, 0, cityGroup, false);
+      addBox(6.2, 0.12, 340, roadMat, rx, -0.26, 0, cityGroup, false);
+      for (let dz = -160; dz <= 160; dz += 7) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 3.2), laneMat);
+        dash.position.set(rx, -0.19, dz);
+        cityGroup.add(dash);
+      }
+    });
+
+    // Crosswalk Stripes & Streetlights
+    EW_ROADS.forEach((rz) => {
+      NS_ROADS.forEach((rx) => {
+        for (let s = -2.0; s <= 2.0; s += 1.0) {
+          const cw1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.02, 0.45), laneMat);
+          cw1.position.set(rx + 4.4, -0.19, rz + s);
+          cityGroup.add(cw1);
+          const cw2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.02, 1.4), laneMat);
+          cw2.position.set(rx + s, -0.19, rz + 4.4);
+          cityGroup.add(cw2);
+        }
+      });
+      for (let lx = -120; lx <= 120; lx += 24) {
+        addBox(0.16, 3.8, 0.16, matMullion, lx, 1.6, rz - 3.6, cityGroup);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), streetLampMat);
+        bulb.position.set(lx, 3.55, rz - 3.3);
+        cityGroup.add(bulb);
+      }
+    });
+
+    // 5 FeedStorm Buildings placed in 5 different city districts
+    const CAMPUS_SLOTS = {
+      B001: { x: -43, z: -32, floors: 3 },
+      B002: { x: 43,  z: -32, floors: 3 },
+      B003: { x: 0,   z: 0,   floors: 3 },
+      B004: { x: -43, z: 32,  floors: 3 },
+      B005: { x: 43,  z: 32,  floors: 3 },
+    };
+    function getActiveSlot() {
+      return CAMPUS_SLOTS[state.buildingId] || { x: 0, z: 0, floors: 3 };
+    }
+
+    // Surrounding City Blocks filling all blocks out to the horizon (expandable for new datasets)
+    const cityBlockCoords = [
+      [0, -32],   [0, 32],   [-43, 0],   [43, 0],
+      [-43, -64], [0, -64],  [43, -64],
+      [-43, 64],  [0, 64],   [43, 64],
+      [-85, -64], [-85, -32], [-85, 0],  [-85, 32],  [-85, 64],
+      [85, -64],  [85, -32],  [85, 0],   [85, 32],   [85, 64],
+      [-128, -64],[-128, -32],[-128, 0], [-128, 32], [-128, 64],
+      [128, -64], [128, -32], [128, 0],  [128, 32],  [128, 64],
+      [-85, -96], [-43, -96], [0, -96],  [43, -96],  [85, -96],
+      [-85, 96],  [-43, 96],  [0, 96],   [43, 96],   [85, 96],
+    ];
+    const EXTRA_CITY_SLOTS = cityBlockCoords.slice(0, 10).map(([x, z]) => ({ x, z, floors: 3 }));
+    const cityBlockGroups = {};
+    const cityWallColors = [0xd6cbbd, 0xc7a98c, 0x94a3b8, 0xb8a99a, 0x64748b];
+    const cityWinMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, emissive: 0xfef08a, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.55 });
+    const parkedCarColors = [0xe11d48, 0x2563eb, 0xf46b1a, 0xf8fafc, 0x10b981, 0x475569];
+
+    cityBlockCoords.forEach(([bx, bz], idx) => {
+      const bg = new THREE.Group();
+      bg.position.set(bx, 0, bz);
+      // Full-block city plaza right up to the roads
+      addBox(35, 0.22, 24, blockPlazaMat, 0, -0.18, 0, bg, false);
+
+      // Every 5th block is a lush City Park with tree grove & plaza fountain; others are dense office/residential blocks
+      if (idx % 6 === 4) {
+        addBox(31, 0.12, 20, new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.9 }), 0, -0.05, 0, bg, false);
+        addBox(5.0, 0.25, 5.0, matConcrete, 0, 0.12, 0, bg);
+        const fWater = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), matWater);
+        fWater.rotation.x = -Math.PI / 2;
+        fWater.position.set(0, 0.26, 0);
+        bg.add(fWater);
+        [[-10, -6], [10, -6], [-10, 6], [10, 6], [-5, 0], [5, 0], [0, -7], [0, 7]].forEach(([tx, tz], ti) => {
+          addTree(tx, tz, 1.0 + (ti % 3) * 0.18, bg);
+        });
+      } else {
+        const count = 3;
+        for (let k = 0; k < count; k++) {
+          const w = 7.4 + ((idx + k) % 3) * 1.2;
+          const d = 7.2 + ((idx * 2 + k) % 2) * 1.6;
+          const h = 7.5 + ((idx + k * 2) % 5) * 3.0;
+          const ox = (k - 1) * 10.2;
+          const oz = ((idx + k) % 2 === 0 ? -3.0 : 2.6);
+          const cMat = new THREE.MeshStandardMaterial({ color: cityWallColors[(idx + k) % cityWallColors.length], roughness: 0.72 });
+          addBox(w, h, d, cMat, ox, h / 2, oz, bg);
+          // Banded window floors
+          const floorsN = Math.max(2, Math.floor(h / 3.0));
+          for (let fl = 0; fl < floorsN; fl++) {
+            addBox(w + 0.14, 1.5, d + 0.14, cityWinMat, ox, 1.8 + fl * 2.9, oz, bg, false);
+          }
+          addBox(w + 0.3, 0.25, d + 0.3, matMullion, ox, h + 0.12, oz, bg);
+          addBox(1.8, 0.85, 1.5, matACBody, ox - 1.2, h + 0.6, oz, bg);
+          if (h > 13) {
+            addBox(0.12, 2.2, 0.12, matMullion, ox + 1.4, h + 1.1, oz, bg);
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf46b1a }));
+            beacon.position.set(ox + 1.4, h + 2.25, oz);
+            bg.add(beacon);
+          }
+        }
+        // Parked cars with cabins & street trees along block edge
+        for (let pc = 0; pc < 2; pc++) {
+          const carCol = parkedCarColors[(idx + pc) % parkedCarColors.length];
+          addBox(2.1, 0.56, 1.2, new THREE.MeshStandardMaterial({ color: carCol, roughness: 0.32, metalness: 0.35 }), -6 + pc * 12, 0.28, 9.2, bg);
+          addBox(1.15, 0.42, 1.02, matMullion, -6.1 + pc * 12, 0.72, 9.2, bg);
+        }
+        addTree(-13.5, 9.2, 1.0, bg);
+        addTree(0, -9.2, 1.05, bg);
+        addTree(13.5, 9.2, 1.0, bg);
+      }
+      cityGroup.add(bg);
+      cityBlockGroups[`${bx},${bz}`] = bg;
+    });
+
+    // Traffic Signals at Central Intersections
+    [-16, 16].forEach((tz) => {
+      [-21, 21].forEach((tx) => {
+        addBox(0.18, 3.2, 0.18, matMullion, tx + 4.2, 1.4, tz - 4.2, cityGroup);
+        addBox(0.32, 0.9, 0.32, matMullion, tx + 4.2, 2.75, tz - 4.2, cityGroup);
+        const tlBulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), new THREE.MeshBasicMaterial({ color: (tx + tz) % 4 === 0 ? 0x22c55e : 0xef4444 }));
+        tlBulb.position.set(tx + 4.2, 2.85, tz - 4.02);
+        cityGroup.add(tlBulb);
+      });
+    });
+
+    // Animated Moving City Vehicles (Cars, Buses & Vans)
+    const cityVehicles = [];
+    const vehicleColors = [0xf46b1a, 0x2563eb, 0x10b981, 0xe11d48, 0xfacc15, 0xf8fafc, 0x475569];
+    function spawnVehicle(axis, roadCoord, laneOffset, speed, startPos, isBus) {
+      const vg = new THREE.Group();
+      const col = vehicleColors[cityVehicles.length % vehicleColors.length];
+      const bodyLen = isBus ? 4.4 : 2.4;
+      const bodyH = isBus ? 1.45 : 0.72;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.4 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bodyLen, bodyH, 1.3), bodyMat);
+      body.position.y = 0.45 + bodyH / 2;
+      body.castShadow = true;
+      vg.add(body);
+      if (!isBus) {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.52, 1.12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 }));
+        cab.position.set(-0.1, 0.45 + bodyH + 0.24, 0);
+        vg.add(cab);
+      }
+      // Headlights & Taillights
+      const dirSign = speed >= 0 ? 1 : -1;
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.95), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
+      hl.position.set(dirSign * (bodyLen / 2 + 0.02), 0.68, 0);
+      vg.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.95), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      tl.position.set(-dirSign * (bodyLen / 2 + 0.02), 0.68, 0);
+      vg.add(tl);
+
+      if (axis === 'x') {
+        vg.position.set(startPos, -0.18, roadCoord + laneOffset);
+      } else {
+        vg.rotation.y = Math.PI / 2;
+        vg.position.set(roadCoord + laneOffset, -0.18, startPos);
+      }
+      cityGroup.add(vg);
+      cityVehicles.push({ group: vg, axis, speed, limit: 112 });
+    }
+
+    EW_ROADS.forEach((rz, rIdx) => {
+      spawnVehicle('x', rz, 1.5, 9.5 + (rIdx % 3) * 2.2, -90 + rIdx * 35, rIdx % 2 === 0);
+      spawnVehicle('x', rz, -1.5, -(10.5 + (rIdx % 2) * 2.5), 75 - rIdx * 30, false);
+      spawnVehicle('x', rz, 1.5, 8.8 + (rIdx % 2) * 1.8, 15 + rIdx * 20, false);
+    });
+    NS_ROADS.forEach((rx, rIdx) => {
+      spawnVehicle('z', rx, 1.5, 9.0 + (rIdx % 3) * 2.0, -85 + rIdx * 28, rIdx % 2 === 1);
+      spawnVehicle('z', rx, -1.5, -(9.8 + (rIdx % 2) * 2.4), 60 - rIdx * 25, false);
+    });
+
+    const activeCampusGroup = new THREE.Group();
+    scene.add(activeCampusGroup);
+
+    // Concrete Podium / Plaza Pavers (for active building)
+    addBox(22, 0.55, 19, new THREE.MeshStandardMaterial({ map: TEX.pavers, roughness: 0.78 }), 0, -0.05, 0.5, activeCampusGroup, false);
 
     // Entrance Steps & Glowing Perimeter Strip
-    addBox(5.2, 0.14, 1.4, matConcrete, 0, 0.28, 5.5, scene);
-    addBox(4.4, 0.14, 0.9, matConcrete, 0, 0.42, 5.2, scene);
+    addBox(5.2, 0.14, 1.4, matConcrete, 0, 0.28, 5.5, activeCampusGroup);
+    addBox(4.4, 0.14, 0.9, matConcrete, 0, 0.42, 5.2, activeCampusGroup);
     const perimeterStrip = new THREE.Mesh(
       new THREE.BoxGeometry(14.4, 0.06, 10.2),
       new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.35 })
     );
     perimeterStrip.position.set(0, 0.24, 0);
-    scene.add(perimeterStrip);
+    activeCampusGroup.add(perimeterStrip);
 
     // Reflective Water Feature (Front-Left Courtyard)
-    addBox(5.8, 0.28, 3.6, matConcrete, -5.6, 0.35, 7.2, scene);
+    addBox(5.8, 0.28, 3.6, matConcrete, -5.6, 0.35, 7.2, activeCampusGroup);
     const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.2), matWater);
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.position.set(-5.6, 0.51, 7.2);
-    scene.add(waterMesh);
+    activeCampusGroup.add(waterMesh);
 
     // Manicured Campus Trees & Planters
-    function addTree(x, z, scale = 1.0) {
+    function addTree(x, z, scale = 1.0, parent = activeCampusGroup) {
       const tg = new THREE.Group();
       tg.position.set(x, 0.22, z);
       const planter = new THREE.Mesh(new THREE.BoxGeometry(1.1 * scale, 0.45, 1.1 * scale), matConcrete);
@@ -1056,19 +1425,187 @@
       const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6 * scale, 1), canopyMat);
       c2.position.set(0.35 * scale, 2.35 * scale, 0.2 * scale);
       tg.add(c2);
-      scene.add(tg);
+      parent.add(tg);
     }
     addTree(-9.2, 7.6, 1.1);
     addTree(8.8, 7.6, 1.05);
     addTree(-9.2, -6.4, 1.2);
     addTree(9.2, -6.4, 1.15);
 
+    // Neighboring Campus Buildings (B001-B005) — ALL 3 floors with live people, fans, lights & power flow
+    const neighborGroups = {};
+    const neighborStates = {};
+    const neighborClickTargets = [];
+    const hitBoxMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const nSubMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.7 });
+    const nSolarMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.5 });
+
+    function spawnCampusBuilding(bid, slot) {
+      if (neighborGroups[bid]) return;
+      const ng = new THREE.Group();
+      ng.position.set(slot.x, 0, slot.z);
+
+      // Podium, steps & water feature matching active building
+      addBox(22, 0.55, 19, new THREE.MeshStandardMaterial({ map: TEX.pavers, roughness: 0.78 }), 0, -0.05, 0.5, ng, false);
+      addBox(5.2, 0.14, 1.4, matConcrete, 0, 0.28, 5.5, ng);
+      addBox(4.4, 0.14, 0.9, matConcrete, 0, 0.42, 5.2, ng);
+      addBox(5.8, 0.28, 3.6, matConcrete, -5.6, 0.35, 7.2, ng);
+      const nWater = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.2), matWater);
+      nWater.rotation.x = -Math.PI / 2;
+      nWater.position.set(-5.6, 0.51, 7.2);
+      ng.add(nWater);
+
+      const floors = 3;
+      const fH = 3.35;
+      const bodyH = floors * fH;
+
+      // Invisible click hitbox so clicking anywhere on the building selects & flies to it
+      const hitBox = new THREE.Mesh(new THREE.BoxGeometry(13.6, bodyH + 0.6, 9.6), hitBoxMat);
+      hitBox.position.set(0, bodyH / 2 + 0.22, 0);
+      hitBox.userData.buildingId = bid;
+      ng.add(hitBox);
+      neighborClickTargets.push(hitBox);
+
+      const nLampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d1, emissiveIntensity: 1.2, roughness: 0.2 });
+      const nPeople = [];
+      const nFans = [];
+      const nFloorGroups = [];
+
+      // 3 full floors with desks, people, ceiling fans, Split ACs & glowing light panels
+      for (let f = 0; f < floors; f++) {
+        const fg = new THREE.Group();
+        const baseY = 0.22 + f * fH;
+        addBox(13.4, 0.24, 9.4, matConcrete, 0, baseY + 0.12, 0, fg);
+        addBox(13.0, 0.05, 9.0, matOakFloor, 0, baseY + 0.26, 0, fg, false);
+        addBox(1.4, fH - 0.3, 1.4, matMullion, 0, baseY + fH / 2, 0, fg);
+        addBox(0.08, fH - 0.4, 8.8, matGlassPartition, 0, baseY + fH / 2, 0, fg, false);
+        addBox(12.8, fH - 0.4, 0.08, matGlassPartition, 0, baseY + fH / 2, 0, fg, false);
+
+        [[-3.2, -2.1], [3.2, -2.1], [-3.2, 2.1], [3.2, 2.1]].forEach(([dx, dz], qIdx) => {
+          addBox(2.2, 0.08, 1.0, matWalnut, dx, baseY + 0.95, dz, fg);
+          // Split AC unit on back wall
+          addBox(1.1, 0.32, 0.24, matACBody, dx, baseY + fH - 0.55, dz > 0 ? 4.35 : -4.35, fg);
+          // Glowing ceiling panel
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.5), nLampMat);
+          lamp.position.set(dx, baseY + fH - 0.18, dz);
+          fg.add(lamp);
+          // Spinning ceiling fan
+          const fanHub = new THREE.Group();
+          fanHub.position.set(dx, baseY + fH - 0.24, dz);
+          const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 0.12), matMullion);
+          const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.1), matMullion);
+          fanHub.add(b1, b2);
+          fg.add(fanHub);
+          nFans.push(fanHub);
+          // Seated 3D person
+          const person = createPerson(f * 4 + qIdx, true);
+          person.position.set(dx, baseY + 0.28, dz + 0.45);
+          fg.add(person);
+          nPeople.push(person);
+        });
+        ng.add(fg);
+        nFloorGroups.push(fg);
+      }
+
+      // Top roof slab + solar array + spinning HVAC exhaust fans
+      const nRoofGroup = new THREE.Group();
+      addBox(13.4, 0.26, 9.4, matConcrete, 0, 0.22 + bodyH + 0.13, 0, nRoofGroup);
+      const rSolar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.14, 3.2), nSolarMat);
+      rSolar.position.set(2.2, 0.22 + bodyH + 0.45, 0);
+      rSolar.rotation.x = 0.2;
+      nRoofGroup.add(rSolar);
+      addBox(2.0, 0.85, 1.5, matACBody, -3.2, 0.22 + bodyH + 0.65, 0, nRoofGroup);
+      const roofSpin = new THREE.Group();
+      roofSpin.position.set(-3.2, 0.22 + bodyH + 1.1, 0);
+      roofSpin.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.14), matMullion), new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 1.1), matMullion));
+      nRoofGroup.add(roofSpin);
+      nFans.push(roofSpin);
+      ng.add(nRoofGroup);
+
+      // Dark steel structural mullions, cedar louvers & glass facade
+      [-6.55, -2.2, 2.2, 6.55].forEach((mx) => {
+        addBox(0.22, bodyH, 0.24, matMullion, mx, 0.22 + bodyH / 2, 4.6, ng);
+        addBox(0.22, bodyH, 0.24, matMullion, mx, 0.22 + bodyH / 2, -4.6, ng);
+      });
+      for (let lx = -5.8; lx <= 5.8; lx += 0.95) {
+        addBox(0.08, bodyH, 0.22, matCedar, lx, 0.22 + bodyH / 2, -4.68, ng);
+      }
+      for (let lz = -4.0; lz <= 4.0; lz += 0.95) {
+        addBox(0.22, bodyH, 0.08, matCedar, -6.68, 0.22 + bodyH / 2, lz, ng);
+        addBox(0.22, bodyH, 0.08, matCedar, 6.68, 0.22 + bodyH / 2, lz, ng);
+      }
+      addBox(13.2, bodyH, 0.06, matGlassFacade, 0, 0.22 + bodyH / 2, 4.6, ng, false);
+      addBox(13.2, bodyH, 0.06, matGlassFacade, 0, 0.22 + bodyH / 2, -4.6, ng, false);
+      addBox(4.8, 0.12, 1.9, matMullion, 0, 2.97, 5.65, ng);
+
+      // Live Grid Substation, Solar Microgrid, Power Hub & Animated Electricity Cables
+      const nPowerGroup = new THREE.Group();
+      addBox(2.2, 1.7, 2.0, nSubMat, -10.8, 1.07, 4.4, nPowerGroup);
+      [-0.55, 0, 0.55].forEach((bx) => {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.7, 8), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+        b.position.set(-10.8 + bx, 2.25, 4.4);
+        nPowerGroup.add(b);
+      });
+      addBox(3.4, 0.25, 2.4, matConcrete, 10.6, 0.34, 4.2, nPowerGroup);
+      const sTilt = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.12, 1.8), nSolarMat);
+      sTilt.position.set(10.6, 1.15, 4.2);
+      sTilt.rotation.x = 0.45;
+      nPowerGroup.add(sTilt);
+      addBox(2.0, 1.0, 1.4, matMullion, 0, 0.72, 7.3, nPowerGroup);
+
+      const nRoutes = [
+        { pts: [[-10.8, 1.4, 4.4], [-6.5, 0.9, 6.2], [0, 0.9, 7.3]], color: 0x00e5ff, kind: 'grid' },
+        { pts: [[10.6, 1.1, 4.2], [5.8, 0.9, 6.2], [0, 0.9, 7.3]], color: 0x10b981, kind: 'solar' },
+        { pts: [[0, 1.0, 7.3], [0, 1.0, 0], [0, bodyH - 0.5, 0]], color: 0x00e5ff, kind: 'riser' },
+      ];
+      const nParticles = [];
+      nRoutes.forEach((rt) => {
+        const curve = new THREE.CatmullRomCurve3(rt.pts.map((p) => new THREE.Vector3(...p)));
+        const tMat = new THREE.MeshBasicMaterial({ color: rt.color, transparent: true, opacity: 0.48 });
+        nPowerGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.055, 6, false), tMat));
+        for (let k = 0; k < 3; k++) {
+          const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          const hMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: rt.color, transparent: true, opacity: 0.4 }));
+          const pg = new THREE.Group();
+          pg.add(pMesh, hMesh);
+          nPowerGroup.add(pg);
+          nParticles.push({ group: pg, curve, t: k / 3, kind: rt.kind, tubeMat: tMat, haloMat: hMesh.material });
+        }
+      });
+      ng.add(nPowerGroup);
+
+      // 4 Corner Trees
+      addTree(-9.2, 7.6, 1.1, ng);
+      addTree(8.8, 7.6, 1.05, ng);
+      addTree(-9.2, -6.4, 1.2, ng);
+      addTree(9.2, -6.4, 1.15, ng);
+
+      scene.add(ng);
+      neighborGroups[bid] = ng;
+      neighborStates[bid] = { lampMat: nLampMat, people: nPeople, fans: nFans, powerGroup: nPowerGroup, particles: nParticles, roofGroup: nRoofGroup, floorGroups: nFloorGroups };
+    }
+
+    Object.entries(CAMPUS_SLOTS).forEach(([bid, slot]) => spawnCampusBuilding(bid, slot));
+
+    function syncCustomCityBuildings() {
+      let extraIdx = 0;
+      Object.keys(BUILDINGS).forEach((bid) => {
+        if (!CAMPUS_SLOTS[bid] && extraIdx < EXTRA_CITY_SLOTS.length) {
+          const slot = EXTRA_CITY_SLOTS[extraIdx++];
+          CAMPUS_SLOTS[bid] = slot;
+          const blockKey = `${slot.x},${slot.z}`;
+          if (cityBlockGroups[blockKey]) cityBlockGroups[blockKey].visible = false;
+          spawnCampusBuilding(bid, slot);
+        }
+      });
+    }
+
     // =========================================================================
     // 5. ARCHITECTURAL 3-STORY BUILDING & 12 HYPER-DETAILED ROOMS
     // =========================================================================
     const buildingGroup = new THREE.Group();
     buildingGroup.position.y = 0.22;
-    scene.add(buildingGroup);
+    activeCampusGroup.add(buildingGroup);
 
     const floorGroups = { 1: new THREE.Group(), 2: new THREE.Group(), 3: new THREE.Group() };
     Object.values(floorGroups).forEach((g) => buildingGroup.add(g));
@@ -1438,7 +1975,7 @@
     // 6. POWER SUPPLY INFRASTRUCTURE & ANIMATED ELECTRICITY TRAVEL
     // =========================================================================
     const powerGroup = new THREE.Group();
-    scene.add(powerGroup);
+    activeCampusGroup.add(powerGroup);
 
     // (A) Left Courtyard: High-Voltage Grid Substation
     const gridSub = new THREE.Group();
@@ -1564,6 +2101,15 @@
       top:      { pos: [0.1, 30.0, 6.5],   target: [0, 3.0, 0] },
     };
 
+    function flyToActiveBuilding(mode = 'overview') {
+      const preset = CAM_PRESETS[mode] || CAM_PRESETS.overview;
+      const slot = getActiveSlot();
+      flyCamera(
+        [preset.pos[0] + slot.x, preset.pos[1], preset.pos[2] + slot.z],
+        [preset.target[0] + slot.x, preset.target[1], preset.target[2] + slot.z]
+      );
+    }
+
     const raycaster = new THREE.Raycaster();
     const mouse = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -1579,6 +2125,17 @@
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
+      const bHits = raycaster.intersectObjects(neighborClickTargets);
+      if (bHits.length > 0 && bHits[0].object.userData.buildingId) {
+        const clickedBid = bHits[0].object.userData.buildingId;
+        if (clickedBid !== state.buildingId) {
+          state.buildingId = clickedBid;
+          Object.values(state.rooms).forEach((r) => { r.manualOverride = false; });
+          loadBuildingSeries(state.buildingId);
+          flyToActiveBuilding('overview');
+          return;
+        }
+      }
       const hits = raycaster.intersectObjects(raycastTargets);
       if (hits.length > 0 && hits[0].object.userData.roomId) {
         selectRoom(hits[0].object.userData.roomId, true);
@@ -1588,8 +2145,28 @@
     // =========================================================================
     // 9. SYNC 3D SCENE & UI
     // =========================================================================
+    function formatIndianHour(h) {
+      const hr = ((Number(h) % 24) + 24) % 24;
+      const suffix = hr >= 12 ? 'PM' : 'AM';
+      const h12 = hr % 12 === 0 ? 12 : hr % 12;
+      return `${h12}:00 ${suffix}`;
+    }
+
+    function getMoodForHour(h) {
+      const hr = ((Number(h) % 24) + 24) % 24;
+      if (hr >= 19 || hr < 6) return 'Night';
+      if (hr === 6 || hr === 7 || hr === 17 || hr === 18) return 'Golden';
+      return 'Day';
+    }
+
     function sync3DScene() {
+      state.mood = getMoodForHour(state.hour);
       const bldg = BUILDINGS[state.buildingId];
+      const slot = getActiveSlot();
+      activeCampusGroup.position.set(slot.x, 0, slot.z);
+      Object.entries(neighborGroups).forEach(([bid, ng]) => {
+        ng.visible = (bid !== state.buildingId);
+      });
       buildingGroup.scale.set(bldg.scaleX, 1, bldg.scaleZ);
 
       roofGroup.visible = !state.cutaway && state.isolateFloor === 'all';
@@ -1605,20 +2182,30 @@
         floorGroups[f].visible = (state.isolateFloor === 'all' || Number(state.isolateFloor) === f);
       }
 
-      // Mood Lighting
+      // Mood Lighting & Sky Dome
       const heroBldg = document.getElementById('hero-bldg-label');
       const heroKw = document.getElementById('hero-kw');
       if (state.mood === 'Night') {
-        scene.background.setHex(0x0c111d);
-        scene.fog.color.setHex(0x0c111d);
-        sunLight.intensity = 0.28;
+        paintSky('#060b18', '#0f1c36', '#1e293b');
+        scene.background.setHex(0x091122);
+        scene.fog.color.setHex(0x132038);
+        celestialOrb.material.color.setHex(0xe2e8f0);
+        celestialOrb.position.set(-42, 58, -75);
+        starsPoints.visible = true;
+        cloudMat.color.setHex(0x475569);
+        sunLight.intensity = 0.32;
         sunLight.color.setHex(0x7c9ad6);
-        hemiLight.intensity = 0.32;
+        hemiLight.intensity = 0.35;
         if (heroBldg) heroBldg.style.color = '#e2e8f0';
         if (heroKw) heroKw.style.color = '#ffffff';
       } else if (state.mood === 'Golden') {
-        scene.background.setHex(0xdcc2a7);
-        scene.fog.color.setHex(0xdcc2a7);
+        paintSky('#5b6ea6', '#e08b63', '#f7cfa0');
+        scene.background.setHex(0xe3b892);
+        scene.fog.color.setHex(0xe8c4a2);
+        celestialOrb.material.color.setHex(0xffb74d);
+        celestialOrb.position.set(-65, 34, -75);
+        starsPoints.visible = false;
+        cloudMat.color.setHex(0xffe0bd);
         sunLight.intensity = 1.45;
         sunLight.color.setHex(0xffb366);
         sunLight.position.set(-22, 16, 18);
@@ -1626,8 +2213,20 @@
         if (heroBldg) heroBldg.style.color = '#161618';
         if (heroKw) heroKw.style.color = '#161618';
       } else {
-        scene.background.setHex(0xe7d9c7);
-        scene.fog.color.setHex(0xe7d9c7);
+        if (state.weather === 'Clear') {
+          paintSky('#2563eb', '#7dd3fc', '#e0f2fe');
+          scene.background.setHex(0x9bd0ff);
+          scene.fog.color.setHex(0xcde8ff);
+          cloudMat.color.setHex(0xffffff);
+        } else {
+          paintSky('#64748b', '#94a3b8', '#cbd5e1');
+          scene.background.setHex(0x94a3b8);
+          scene.fog.color.setHex(0xb8c4d0);
+          cloudMat.color.setHex(0xdbe3ec);
+        }
+        celestialOrb.material.color.setHex(0xfff3b0);
+        celestialOrb.position.set(48, 64, -75);
+        starsPoints.visible = false;
         sunLight.intensity = state.weather === 'Clear' ? 1.55 : 1.05;
         sunLight.color.setHex(0xfff5e4);
         sunLight.position.set(20, 32, 18);
@@ -1638,6 +2237,32 @@
 
       const totals = getCampusTotals();
       solarPanelMat.emissiveIntensity = Math.min(1.4, totals.solarKw / 22);
+
+      // Sync all 5 neighboring buildings' live people, lights & power cables
+      const apiBldgs = (state.api3dState && state.api3dState.buildings) || [];
+      Object.entries(neighborStates).forEach(([bid, ns]) => {
+        if (!neighborGroups[bid] || !neighborGroups[bid].visible) return;
+        ns.powerGroup.visible = state.showCables;
+        ns.roofGroup.visible = !state.cutaway && state.isolateFloor === 'all';
+        ns.floorGroups.forEach((fg, idx) => {
+          fg.visible = (state.isolateFloor === 'all' || Number(state.isolateFloor) === idx + 1);
+        });
+        const rec = apiBldgs.find((b) => b.building_id === bid);
+        const occRate = rec ? rec.occupancy_rate : ((state.hour >= 8 && state.hour <= 19) ? 0.75 : 0.15);
+        const visPeople = Math.min(ns.people.length, Math.max(rec && rec.occupancy_count > 0 ? 1 : 0, Math.round(occRate * ns.people.length)));
+        ns.people.forEach((p, idx) => { p.visible = idx < visPeople; });
+        const lightsOn = rec ? rec.lighting_on === 1 : (state.hour >= 7 && state.hour <= 20);
+        const hasAnom = rec ? Boolean(rec.anom) : false;
+        ns.lampMat.emissive.setHex(hasAnom ? 0xff3b5c : 0xfff3d1);
+        ns.lampMat.emissiveIntensity = lightsOn ? (hasAnom ? 1.8 : 1.2) : 0.05;
+        ns.particles.forEach((p) => {
+          const active = (p.kind === 'solar') ? (totals.solarKw > 0.5) : true;
+          p.group.visible = active;
+          const col = hasAnom && p.kind === 'riser' ? 0xff3b5c : (p.kind === 'solar' ? 0x10b981 : 0x00e5ff);
+          p.tubeMat.color.setHex(col);
+          p.haloMat.color.setHex(col);
+        });
+      });
 
       Object.values(state.rooms).forEach((r) => {
         const rm = roomMeshes[r.id];
@@ -1686,6 +2311,7 @@
           state.buildingId = btn.dataset.bldg;
           Object.values(state.rooms).forEach((r) => { r.manualOverride = false; });
           loadBuildingSeries(state.buildingId);
+          flyToActiveBuilding('overview');
         });
       });
     }
@@ -1696,11 +2322,24 @@
 
       document.getElementById('hero-bldg-label').textContent = `BLDG ${bldg.id} · ${bldg.area.toLocaleString()} M²`;
       document.getElementById('hero-kw').innerHTML = `${totals.totalKw.toFixed(1)} <span class="text-2xl sm:text-4xl font-bold text-tangerine">kW</span>`;
+      document.getElementById('hero-units').textContent = `${totals.totalKw.toFixed(1)} units/hr`;
+      const apiRec = state.api3dState && state.api3dState.buildings && state.api3dState.buildings.find((b) => b.building_id === state.buildingId);
+      const mlPred = apiRec ? apiRec.predicted_kwh : totals.totalKw * 0.96;
+      document.getElementById('hero-ml-units').textContent = `ML Forecast: ${Number(mlPred).toFixed(1)} units/hr`;
       document.getElementById('hero-cost').textContent = `₹${Math.round(totals.totalKw * 8).toLocaleString()} / hr`;
       document.getElementById('hero-occ').textContent = `${totals.totalOcc} People`;
       document.getElementById('hero-score').textContent = `SCORE ${bldg.score}/100`;
 
-      document.getElementById('clock-display').textContent = `${String(state.hour).padStart(2, '0')}:00`;
+      document.getElementById('clock-display').textContent = state.liveClockText || formatIndianHour(state.hour);
+      const hrHand = document.getElementById('clock-hour-hand');
+      const minHand = document.getElementById('clock-min-hand');
+      if (hrHand && minHand) {
+        const mins = state.liveMins || 0;
+        const hrDeg = ((state.hour % 12) + mins / 60) * 30;
+        const minDeg = mins * 6;
+        hrHand.setAttribute('transform', `rotate(${hrDeg} 20 20)`);
+        minHand.setAttribute('transform', `rotate(${minDeg} 20 20)`);
+      }
       const alertEl = document.getElementById('anomaly-count-badge');
       alertEl.textContent = totals.anomalyCount > 0 ? `${totals.anomalyCount} Alert${totals.anomalyCount > 1 ? 's' : ''}` : 'All Normal';
       alertEl.className = `font-mono text-[10px] font-semibold ${totals.anomalyCount > 0 ? 'text-[#ff3b5c]' : 'text-emerald-700'}`;
@@ -1791,7 +2430,7 @@
       document.getElementById('room-occ').textContent = `${r.occ} / ${r.maxOcc} persons`;
       document.getElementById('room-temp').textContent = `${(r.setpoint + (r.acOn ? 0 : 3.4)).toFixed(1)}°C`;
       document.getElementById('room-kw').textContent = `${r.kw.total.toFixed(1)} kW`;
-      document.getElementById('room-cost').textContent = `₹${Math.round(r.kw.total * 8)} / hr`;
+      document.getElementById('room-cost').textContent = `${r.kw.total.toFixed(1)} units/hr · ₹${Math.round(r.kw.total * 8)} / hr`;
 
       const banner = document.getElementById('room-action-banner');
       const actionText = document.getElementById('room-action-text');
@@ -1837,7 +2476,8 @@
       sync3DScene();
       if (focus3D && roomMeshes[roomId]) {
         const c = roomMeshes[roomId].worldCenter;
-        flyCamera([c.x + 6.8, c.y + 4.5, c.z + 8.8], [c.x, c.y, c.z]);
+        const slot = getActiveSlot();
+        flyCamera([slot.x + c.x + 6.8, c.y + 4.5, slot.z + c.z + 8.8], [slot.x + c.x, c.y, slot.z + c.z]);
       }
     }
 
@@ -1933,7 +2573,9 @@
             BUILDINGS[b.building_id] = { id: b.building_id, area: b.area_sqm, meanKw: b.avg_kwh, score: b.score, scaleX: sf, scaleZ: sf };
           }
         });
+        syncCustomCityBuildings();
         renderBuildingPills();
+        sync3DScene();
 
         const k = data.kpis;
         const ls = data.load_split;
@@ -2000,12 +2642,66 @@
       }
     }
 
+    async function loadMonthlyCalendar(bid) {
+      try {
+        const data = await fetchJSON(`/api/monthly-calendar?building_id=${bid}`);
+        document.getElementById('cal-month-label').textContent = `${data.month_label} · ${data.recorded_days}d recorded + ${data.upcoming_days}d ML forecast`;
+        document.getElementById('cal-bldg-badge').textContent = data.building_id;
+        document.getElementById('cal-rec-cost').textContent = `₹${Number(data.recorded_cost_inr).toLocaleString('en-IN')}`;
+        document.getElementById('cal-rec-units').textContent = `${Math.round(data.recorded_units).toLocaleString('en-IN')} units`;
+        document.getElementById('cal-up-cost').textContent = `₹${Number(data.upcoming_cost_inr).toLocaleString('en-IN')}`;
+        document.getElementById('cal-up-units').textContent = `${Math.round(data.upcoming_units).toLocaleString('en-IN')} units`;
+        document.getElementById('cal-tot-cost').textContent = `₹${Number(data.projected_monthly_bill_inr).toLocaleString('en-IN')}`;
+        document.getElementById('cal-tot-units').textContent = `${Math.round(data.projected_total_units).toLocaleString('en-IN')} units`;
+        const bb = data.bill_breakdown || {};
+        document.getElementById('cal-bill-breakdown').textContent =
+          `Energy: ₹${Number(bb.energy_charge_inr || 0).toLocaleString('en-IN')} · Fixed/Demand: ₹${Number(bb.fixed_or_demand_inr || 0).toLocaleString('en-IN')} · Tax: ₹${Number(bb.duty_or_tax_inr || 0).toLocaleString('en-IN')}`;
+
+        const grid = document.getElementById('cal-grid');
+        const detail = document.getElementById('cal-day-detail');
+        const firstDayOffset = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[data.days[0]?.weekday] || 0;
+        let html = '';
+        for (let e = 0; e < firstDayOffset; e++) html += '<div></div>';
+        data.days.forEach((d, idx) => {
+          const isRec = d.status === 'recorded';
+          const units = isRec ? d.actual_units : d.predicted_units;
+          const borderCls = !isRec
+            ? 'border-dashed border-tangerine/55 bg-tangerine/5'
+            : (d.alerts > 0 ? 'border-red-400 bg-red-50' : 'border-emerald-600/35 bg-white');
+          const todayCls = d.is_today ? 'ring-2 ring-charcoal' : '';
+          html += `
+            <button type="button" data-cal-idx="${idx}" class="cal-day-btn rounded-lg border ${borderCls} ${todayCls} p-1 text-left hover:border-charcoal transition">
+              <div class="flex items-center justify-between text-[9px] font-mono font-bold text-charcoal">
+                <span>${d.day_num}</span>
+                ${d.alerts > 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>' : ''}
+              </div>
+              <div class="text-[8.5px] font-mono text-charcoal/80 truncate">${Math.round(units)}u</div>
+              <div class="text-[8px] font-mono text-charcoal/55 truncate">₹${Math.round(d.cost_inr).toLocaleString('en-IN')}</div>
+            </button>
+          `;
+        });
+        grid.innerHTML = html;
+        grid.querySelectorAll('.cal-day-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const d = data.days[Number(btn.dataset.calIdx)];
+            if (!d) return;
+            detail.innerHTML = d.status === 'recorded'
+              ? `<strong>${d.date} (${d.weekday}) · Recorded:</strong> Actual <strong>${d.actual_units} units</strong> vs ML Expected <strong>${d.predicted_units} units</strong> · Cost <strong>₹${Number(d.cost_inr).toLocaleString('en-IN')}</strong>${d.alerts > 0 ? ` · <span class="text-red-600 font-semibold">${d.alerts} Waste Alert(s)</span>` : ''}`
+              : `<strong>${d.date} (${d.weekday}) · Upcoming ML Forecast:</strong> Expected <strong>${d.predicted_units} units</strong> · Est. Cost <strong>₹${Number(d.cost_inr).toLocaleString('en-IN')}</strong>`;
+          });
+        });
+      } catch (err) {
+        console.error('Monthly calendar error:', err);
+      }
+    }
+
     async function loadBuildingSeries(bid) {
       try {
         const data = await fetchJSON(`/api/timeseries?building_id=${bid}&hours=24`);
         state.liveSeries[bid] = data.series;
         updateAll();
         updateForecastChart();
+        loadMonthlyCalendar(bid);
       } catch (err) {
         console.error('Timeseries load error:', err);
         updateAll();
@@ -2058,10 +2754,11 @@
             empty_lighting_off: state.simLightsOff,
             empty_hvac_standby: state.simHvacStandby,
             solar_offset_pct: state.simSolarOffset,
+            pre_cool_before_6am: !!state.simPreCool,
             save,
           }),
         });
-        document.getElementById('sim-kwh-saved').textContent = `${(res.kwh_saved / 1000).toFixed(1)} MWh`;
+        document.getElementById('sim-kwh-saved').textContent = `${Math.round(res.kwh_saved).toLocaleString('en-IN')} units`;
         document.getElementById('sim-pct-saved').textContent = `${res.pct_reduction}%`;
         document.getElementById('sim-inr-saved').textContent = `₹${(res.cost_saved_inr / 100000).toFixed(2)}L`;
         document.getElementById('sim-co2-saved').textContent = `${(res.co2_saved_kg / 1000).toFixed(1)} t`;
@@ -2106,12 +2803,12 @@
         const mode = btn.dataset.cam;
         state.cutaway = (mode === 'cutaway' || mode === 'top');
         sync3DScene();
-        if (CAM_PRESETS[mode]) flyCamera(CAM_PRESETS[mode].pos, CAM_PRESETS[mode].target);
+        if (CAM_PRESETS[mode]) flyToActiveBuilding(mode);
       });
     });
 
     document.getElementById('logo-reset-btn').addEventListener('click', () => {
-      flyCamera(CAM_PRESETS.overview.pos, CAM_PRESETS.overview.target);
+      flyToActiveBuilding('overview');
     });
 
     document.querySelectorAll('.iso-btn').forEach((btn) => {
@@ -2127,19 +2824,6 @@
           state.activeFloor = Number(state.isolateFloor);
           renderCADFloorPlan();
         }
-        sync3DScene();
-      });
-    });
-
-    document.querySelectorAll('.mood-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.mood-btn').forEach((b) => {
-          b.classList.remove('active', 'bg-tangerine', 'text-white', 'font-semibold');
-          b.classList.add('text-charcoal/70');
-        });
-        btn.classList.add('active', 'bg-tangerine', 'text-white', 'font-semibold');
-        btn.classList.remove('text-charcoal/70');
-        state.mood = btn.dataset.mood;
         sync3DScene();
       });
     });
@@ -2171,12 +2855,27 @@
 
     const timeScrubber = document.getElementById('time-scrubber');
     timeScrubber.addEventListener('input', (e) => {
+      state.liveClockText = null;
+      state.liveMins = 0;
       state.hour = Number(e.target.value);
+      updateAll();
+    });
+
+    document.getElementById('live-now-btn').addEventListener('click', () => {
+      const now = new Date();
+      state.hour = now.getHours();
+      state.liveMins = now.getMinutes();
+      const suffix = state.hour >= 12 ? 'PM' : 'AM';
+      const h12 = state.hour % 12 === 0 ? 12 : state.hour % 12;
+      state.liveClockText = `${h12}:${String(state.liveMins).padStart(2, '0')} ${suffix}`;
+      timeScrubber.value = state.hour;
       updateAll();
     });
 
     document.querySelectorAll('.hour-jump').forEach((btn) => {
       btn.addEventListener('click', () => {
+        state.liveClockText = null;
+        state.liveMins = 0;
         state.hour = Number(btn.dataset.h);
         timeScrubber.value = state.hour;
         updateAll();
@@ -2242,6 +2941,11 @@
       e.currentTarget.classList.toggle('on', state.simLightsOff);
       updateSimulatorMetrics();
     });
+    document.getElementById('sim-precool').addEventListener('click', (e) => {
+      state.simPreCool = !state.simPreCool;
+      e.currentTarget.classList.toggle('on', state.simPreCool);
+      updateSimulatorMetrics();
+    });
 
     document.getElementById('apply-sim-btn').addEventListener('click', async () => {
       Object.values(state.rooms).forEach((r) => {
@@ -2303,10 +3007,21 @@
       const elapsed = clock.getElapsedTime();
       const totals = getCampusTotals();
 
-      // 1. Rooftop HVAC Chiller Fans
+      // 1. Rooftop HVAC Chiller Fans & Neighboring Buildings Live Fans + Power Flow
       if (Object.values(state.rooms).some((r) => r.acOn)) {
         rooftopFans.forEach((f) => { f.rotation.y += dt * 4.8; });
       }
+      Object.entries(neighborStates).forEach(([bid, ns]) => {
+        if (!neighborGroups[bid] || !neighborGroups[bid].visible) return;
+        ns.fans.forEach((f) => { f.rotation.y += dt * 5.0; });
+        if (state.showCables) {
+          ns.particles.forEach((p) => {
+            if (!p.group.visible) return;
+            p.t = (p.t + dt * 0.35) % 1;
+            p.curve.getPointAt(p.t, p.group.position);
+          });
+        }
+      });
 
       // 2. Room Ceiling Fans, AC Cool-Air Mist & Subtle Occupant Motion
       Object.values(state.rooms).forEach((r) => {
@@ -2365,7 +3080,22 @@
         });
       }
 
-      // 4. Rain Streaks Animation
+      // 4. Rain Streaks, Drifting Sky Clouds & Moving City Vehicles
+      cloudList.forEach((c) => {
+        c.group.position.x += dt * c.speed;
+        if (c.group.position.x > 110) c.group.position.x = -110;
+      });
+      cityVehicles.forEach((v) => {
+        if (v.axis === 'x') {
+          v.group.position.x += dt * v.speed;
+          if (v.group.position.x > v.limit) v.group.position.x = -v.limit;
+          if (v.group.position.x < -v.limit) v.group.position.x = v.limit;
+        } else {
+          v.group.position.z += dt * v.speed;
+          if (v.group.position.z > v.limit) v.group.position.z = -v.limit;
+          if (v.group.position.z < -v.limit) v.group.position.z = v.limit;
+        }
+      });
       if (rainPoints.visible) {
         const posArr = rainGeo.attributes.position.array;
         for (let i = 0; i < rainCount; i++) {
@@ -2397,11 +3127,50 @@
       animate();
       await loadOverview();
       if (!BUILDINGS[state.buildingId]) state.buildingId = 'B004';
+      if (urlBid) flyToActiveBuilding('overview');
       await Promise.all([
         loadBuildingSeries(state.buildingId),
         loadBDG2Chart(),
         updateSimulatorMetrics(false),
       ]);
+      // Wire dedicated FeedStorm AI sidebar tab
+      const aiMsgs = document.getElementById('twin-ai-messages');
+      const aiInput = document.getElementById('twin-ai-input');
+      const aiStatus = document.getElementById('twin-ai-status');
+      try {
+        const s = await fetchJSON('/api/ai/status');
+        aiStatus.textContent = s.gemini_configured ? `Connected: ${s.model} + MCP` : 'Live MCP Mode';
+      } catch (_) {}
+      function escAi(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+      function fmtAi(t) { return escAi(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/\n/g,'<br>'); }
+      async function askTwinAi(q) {
+        const text = (q || '').trim();
+        if (!text) return;
+        const uDiv = document.createElement('div');
+        uDiv.className = 'ml-auto max-w-[85%] rounded-xl bg-tangerine text-white px-3 py-2 font-medium';
+        uDiv.textContent = text;
+        aiMsgs.appendChild(uDiv);
+        aiInput.value = '';
+        const bDiv = document.createElement('div');
+        bDiv.className = 'mr-auto max-w-[92%] rounded-xl bg-[#f8f3ec] border border-hairline px-3 py-2 text-charcoal';
+        bDiv.textContent = 'Checking building data...';
+        aiMsgs.appendChild(bDiv);
+        aiMsgs.scrollTop = aiMsgs.scrollHeight;
+        try {
+          const res = await fetchJSON('/api/ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: text, building_id: state.buildingId }),
+          });
+          const tools = (res.tools_used && res.tools_used.length) ? `<div class="mt-1 text-[10px] font-mono text-charcoal/50">MCP: ${escAi(res.tools_used.join(', '))}</div>` : '';
+          bDiv.innerHTML = fmtAi(res.answer || 'No reply.') + tools;
+        } catch (err) {
+          bDiv.innerHTML = `<span class="text-red-600">${escAi(err.message)}</span>`;
+        }
+        aiMsgs.scrollTop = aiMsgs.scrollHeight;
+      }
+      document.querySelectorAll('.twin-ai-chip').forEach((btn) => btn.addEventListener('click', () => askTwinAi(btn.dataset.q)));
+      document.getElementById('twin-ai-form').addEventListener('submit', (e) => { e.preventDefault(); askTwinAi(aiInput.value); });
     };
   </script>
 </body>

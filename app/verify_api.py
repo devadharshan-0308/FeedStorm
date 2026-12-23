@@ -70,6 +70,32 @@ bid = up_res["building_id"]
 st, raw = call("GET", f"/api/timeseries?building_id={bid}&hours=24")
 print(f"GET /api/timeseries?building_id={bid} -> {st} ({len(json.loads(raw)['series'])} pts)")
 
+st, raw = call("GET", "/api/ai/status")
+print(f"GET /api/ai/status -> {st} {raw}")
+st, raw = call("POST", "/api/ai/chat", {"question": "How much can I save?", "building_id": "B004"})
+chat_data = json.loads(raw)
+print(f"POST /api/ai/chat -> {st} mode={chat_data.get('mode')} tools={chat_data.get('tools_used')}")
+
+st, raw = call("POST", "/api/tneb-bill", {"connection_type": "LT-IA", "total_units": 450, "billing_months": 2})
+ltia = json.loads(raw)
+assert ltia["total_bill_inr"] == 1255.0, f"Expected 1255.0, got {ltia}"
+print(f"POST /api/tneb-bill (LT-IA) -> {st} total=Rs.{ltia['total_bill_inr']}")
+
+st, raw = call("POST", "/api/tneb-bill", {"connection_type": "LT-V", "total_units": 1000, "sanctioned_kw": 10, "billing_months": 2})
+ltv = json.loads(raw)
+assert ltv["total_bill_inr"] == 13172.5, f"Expected 13172.5, got {ltv}"
+print(f"POST /api/tneb-bill (LT-V) -> {st} total=Rs.{ltv['total_bill_inr']}")
+
+st, raw = call("POST", "/api/tneb-bill", {"connection_type": "HT-III", "total_units": 90000, "peak_units": 20000, "night_units": 5000, "contract_kva": 500, "recorded_max_kva": 400})
+ht3 = json.loads(raw)
+assert ht3["total_bill_inr"] == 1221060.0, f"Expected 1221060.0, got {ht3}"
+print(f"POST /api/tneb-bill (HT-III) -> {st} total=Rs.{ht3['total_bill_inr']}")
+
+st, raw = call("GET", "/api/monthly-calendar?building_id=B004")
+mc = json.loads(raw)
+assert len(mc["days"]) >= 28, f"Expected full month days, got {len(mc['days'])}"
+print(f"GET /api/monthly-calendar?building_id=B004 -> {st} (month={mc['month_label']}, days={len(mc['days'])}, bill=Rs.{mc['projected_monthly_bill_inr']})")
+
 # Clean up automated test rows so user starts with a clean DB
 conn = sqlite3.connect(DB_PATH)
 conn.execute("DELETE FROM tracking_requests WHERE id = ?", (req_id,))
