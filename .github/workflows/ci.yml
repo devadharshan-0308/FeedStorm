@@ -1,0 +1,76 @@
+name: FeedStorm CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci-test:
+    name: Build, Lint & API Smoke Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Syntax check all Python modules
+        run: python -m compileall -q app
+
+      - name: Verify TNEB tariff & SQLite schema
+        run: |
+          python -c "
+          from app.db import init_db
+          from app.tneb_tariff import calculate_lt_ia_bill, calculate_lt_v_bill, calculate_ht_iii_bill
+          init_db()
+          assert calculate_lt_ia_bill(450, 2)['total_bill_inr'] == 1255.0
+          assert calculate_lt_v_bill(1000, 10, 2)['total_bill_inr'] == 13172.5
+          assert calculate_ht_iii_bill(90000, 20000, 5000, 500, 400)['total_bill_inr'] == 1221060.0
+          print('TNEB & DB checks passed!')
+          "
+
+      - name: Start FastAPI server and run verify_api
+        env:
+          SESSION_SECRET: ci-test-secret
+          BASE_URL: http://127.0.0.1:8000
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/overview > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          python -m app.verify_api
+          kill $SERVER_PID || true
+
+  cd-deploy:
+    name: Trigger Render CD (Optional Hook)
+    needs: ci-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render Deploy Hook (if configured)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
+            curl -sf -X POST "$RENDER_DEPLOY_HOOK_URL"
+            echo "Render deploy triggered!"
+          else
+            echo "No RENDER_DEPLOY_HOOK_URL secret set; Render auto-deploy handles CD via render.yaml."
+          fi
